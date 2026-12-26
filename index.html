@@ -139,6 +139,9 @@
                   <a id="link-street-view" class="tool-btn" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer">
                     Street View &nearr;
                   </a>
+                  <button id="btn-open-streetview-ruler" class="tool-btn" type="button">
+                    Measure Street View / Trees &rarr;
+                  </button>
                 </div>
               </div>
             </div>
@@ -314,7 +317,7 @@
               <p class="field-label" style="margin: 0 0 8px;">2. Commercial LED Bulb Style &amp; Color</p>
               <div id="holiday-style-list" class="bulb-grid"></div>
 
-              <p class="field-label" style="margin: 0 0 8px;">3. Trees, Ridges &amp; Walkway Add-Ons</p>
+              <p class="field-label" style="margin: 0 0 8px;">3. Trees, Bushes / Hedges, Ridges &amp; Walkway Add-Ons</p>
               <div class="holiday-addons">
                 <div class="metric-tile">
                   <span class="metric-label">Tree Wraps</span>
@@ -325,7 +328,19 @@
                       <button class="step-btn" type="button" data-hol="trees" data-delta="1">+</button>
                     </div>
                   </div>
-                  <span class="metric-sub">$95 / tree</span>
+                  <span class="metric-sub">$95 / tree (or measured)</span>
+                </div>
+
+                <div class="metric-tile">
+                  <span class="metric-label">Bushes / Hedges</span>
+                  <div class="stepper-row">
+                    <span id="val-hol-bushes" class="metric-value">0</span>
+                    <div class="stepper-controls">
+                      <button class="step-btn" type="button" data-hol="bushes" data-delta="-1">&minus;</button>
+                      <button class="step-btn" type="button" data-hol="bushes" data-delta="1">+</button>
+                    </div>
+                  </div>
+                  <span class="metric-sub">$48 / bush net wrap</span>
                 </div>
 
                 <div class="metric-tile">
@@ -502,36 +517,66 @@
           <section class="section-card">
             <div class="section-header">
               <div>
-                <div class="section-step">Collaborative Design</div>
-                <h2 class="section-title">Snap property photos &amp; mark design spots</h2>
+                <div class="section-step">Street View &amp; Photo Studio</div>
+                <h2 class="section-title">Measure Street View, trees &amp; bushes — or mark design pins</h2>
               </div>
-              <span class="section-hint">Tap photo to drop pins</span>
+              <span id="canvas-mode-hint" class="section-hint">Tap photo to drop pins or measure</span>
             </div>
 
             <div class="photo-upload-row">
               <label class="photo-file-label" for="input-property-photo">
-                &#128247; Snap / Upload Property Photo
+                &#128247; Upload Street View / Snap Photo
                 <input id="input-property-photo" type="file" accept="image/*" capture="environment" multiple hidden />
               </label>
               <button id="btn-load-sample-photo" class="btn-secondary" type="button">Load Sample Home</button>
-              <button id="btn-clear-photo-pins" class="btn-secondary" type="button">Clear Pins</button>
+              <button id="btn-load-live-sv" class="btn-secondary" type="button" hidden>Load Live Street View</button>
+              <button id="btn-clear-photo-pins" class="btn-secondary" type="button">Clear Current</button>
+            </div>
+
+            <div class="canvas-mode-bar">
+              <div class="mode-switch" role="tablist" aria-label="Photo canvas mode">
+                <button id="btn-mode-pins" class="mode-switch-btn is-active" type="button" data-canvas-mode="pins">Design Pins</button>
+                <button id="btn-mode-ruler" class="mode-switch-btn" type="button" data-canvas-mode="ruler">Street View &amp; Tree/Bush Ruler</button>
+              </div>
+              <div id="sv-rotate-group" class="map-toolbar-group" hidden>
+                <button id="btn-sv-rot-left" class="tool-btn" type="button">&larr; 45&deg;</button>
+                <button id="btn-sv-rot-right" class="tool-btn" type="button">45&deg; &rarr;</button>
+              </div>
             </div>
 
             <div id="photo-thumbs" class="photo-thumbs" hidden></div>
 
-            <p class="field-label" style="margin: 0 0 6px;">Choose marker type, then click anywhere on your photo:</p>
-            <div id="pin-palette" class="pin-palette"></div>
+            <div id="pins-controls-wrap">
+              <p class="field-label" style="margin: 0 0 6px;">Choose marker type, then click anywhere on your photo:</p>
+              <div id="pin-palette" class="pin-palette"></div>
+            </div>
+
+            <div id="ruler-controls-wrap" class="ruler-controls" hidden>
+              <div class="ruler-row">
+                <label class="field-label" for="select-cal-preset" style="margin: 0;">Scale Reference:</label>
+                <select id="select-cal-preset" class="field-select" style="width: auto; padding: 6px 10px; font-size: 0.8rem;"></select>
+                <input id="input-cal-custom-ft" class="field-input mono" type="number" min="1" max="100" step="0.5" value="8" style="width: 78px; padding: 6px 8px; font-size: 0.8rem;" hidden />
+                <span id="ruler-cal-badge" class="scan-source-tag">Step 1: Tap 2 ends of reference object</span>
+              </div>
+              <div id="ruler-tool-palette" class="pin-palette" style="margin-bottom: 0;"></div>
+              <div class="ruler-row" style="justify-content: space-between;">
+                <span id="ruler-live-hint" class="section-hint">Upload a Google Street View screenshot or yard photo, set scale with 2 taps (e.g. a 6 ft fence or 6.7 ft door), then tap bottom-to-top of any tree or across any bush!</span>
+                <button id="btn-apply-measured-to-quote" class="tool-btn is-active" type="button" hidden>Apply Measured Trees &amp; Bushes to Quote</button>
+              </div>
+            </div>
 
             <div id="photo-canvas-wrap" class="photo-canvas-wrap">
               <div id="photo-empty-prompt" class="photo-empty-prompt">
-                <strong>Snap a photo of your roofline, windows, trees, or driveway</strong>
-                <p style="margin: 8px 0 0; opacity: 0.85;">Tap directly on the photo to mark where you want holiday lights, moss treatment, or special care — our crew reviews every pin with you.</p>
+                <strong>Upload a Street View screenshot or snap your yard, trees &amp; bushes</strong>
+                <p style="margin: 8px 0 0; opacity: 0.85;">Measure exact tree heights, bush/hedge widths, gables, and fences in feet — or tap to drop collaborative design pins.</p>
               </div>
-              <img id="photo-canvas-img" class="photo-canvas-img" src="" alt="Customer property design canvas" hidden />
+              <img id="photo-canvas-img" class="photo-canvas-img" src="" alt="Customer property design and measurement canvas" hidden />
+              <svg id="photo-ruler-svg" class="photo-ruler-svg" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
               <div id="photo-pins-layer"></div>
             </div>
 
             <div id="pin-notes-list" class="pin-notes-list"></div>
+            <div id="measure-results-list" class="measure-list" hidden></div>
           </section>
 
           <!-- Weather & Life-Circumstances Timeline -->
@@ -921,6 +966,7 @@
   <script src="config.js"></script>
   <script src="property-measure.js"></script>
   <script src="property-records.js"></script>
+  <script src="streetview-ruler.js"></script>
   <script src="dispatch-routing.js"></script>
   <script src="plan-designer.js"></script>
   <script src="inventory-buyer.js"></script>

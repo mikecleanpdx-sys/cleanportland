@@ -237,16 +237,23 @@
    */
   function consumeFromBooking(selectedServices, property, holiday, holidayFeet) {
     const items = loadInventory();
+    const matMult =
+      (window.CLEAN_PORTLAND_CONFIG &&
+        window.CLEAN_PORTLAND_CONFIG.MARGINS &&
+        window.CLEAN_PORTLAND_CONFIG.MARGINS.MATERIALS_BUFFER_MULTIPLIER) ||
+      1.5;
     const bump = (id, qty) => {
       const target = items.find((i) => i.id === id);
       if (target && qty > 0) {
-        target.reserved = Number(((target.reserved || 0) + qty).toFixed(1));
+        target.reserved = Number(((target.reserved || 0) + qty * matMult).toFixed(1));
       }
     };
 
     if (selectedServices.has("holiday_lighting")) {
-      bump("c9_warm_white", Math.max(1, Math.ceil(holidayFeet / 25)));
-      bump("spt1_wire_spool", Number((holidayFeet / 1000).toFixed(2)));
+      const bushFeet = (holiday.bushes || 0) * 8;
+      const totalLitFt = holidayFeet + bushFeet;
+      bump("c9_warm_white", Math.max(1, Math.ceil(totalLitFt / 25)));
+      bump("spt1_wire_spool", Number((totalLitFt / 1000).toFixed(2)));
       bump("roof_gutter_clips", Math.max(1, Math.ceil((holidayFeet * 1.15) / 500)));
     }
     if (selectedServices.has("roof_moss")) {
