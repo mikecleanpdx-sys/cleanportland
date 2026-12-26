@@ -293,9 +293,12 @@
       const cheapNote = dispatch.cheapestFuel
         ? ` · Fill up at ${dispatch.cheapestFuel.name} (~$${dispatch.cheapestFuel.pricePerGal.toFixed(2)}/gal, saves $${dispatch.fuelMarginSavedUsd.toFixed(2)}/trip)`
         : "";
+      const tollNote = dispatch.roundTripTollUsd > 0
+        ? ` + $${dispatch.roundTripTollUsd.toFixed(2)} tolls (${dispatch.tollInfo.corridorName})`
+        : ` · $0 tolls (${(dispatch.tollInfo && dispatch.tollInfo.corridorName) || "No Tolls"})`;
       labor.push({
-        category: "Dispatch, Traffic & Fuel",
-        item: `Round-trip crew transit (${dispatch.roundTripMiles} mi · ${dispatch.roundTripTrafficMins} min w/ ${dispatch.trafficLevel}) · Costed at max Portland fuel $${dispatch.highestFuelPrice.toFixed(2)}/gal ($${dispatch.budgetedFuelCostUsd.toFixed(2)} fuel + $${dispatch.vanMaintenanceUsd.toFixed(2)} wear + $${dispatch.crewTransitCostUsd.toFixed(0)} transit labor)${cheapNote}`,
+        category: "Dispatch, Traffic, Fuel & Tolls",
+        item: `Round-trip crew transit (${dispatch.roundTripMiles} mi · ${dispatch.roundTripTrafficMins} min w/ ${dispatch.trafficLevel}) · Costed at max Portland fuel $${dispatch.highestFuelPrice.toFixed(2)}/gal ($${dispatch.budgetedFuelCostUsd.toFixed(2)} fuel + $${dispatch.vanMaintenanceUsd.toFixed(2)} wear + $${dispatch.crewTransitCostUsd.toFixed(0)} transit labor${tollNote})${cheapNote}`,
         hours: Number((dispatch.roundTripTrafficMins / 60).toFixed(1)),
         costUsd: dispatch.customerTravelFeeUsd
       });

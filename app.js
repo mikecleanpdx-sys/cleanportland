@@ -297,7 +297,8 @@
       crewSize,
       rainProb,
       state.property.lat,
-      state.property.lng
+      state.property.lng,
+      state.property.address
     );
   }
 
@@ -887,16 +888,17 @@
     }
 
     if (q.travelFeeUsd > 0 && q.dispatch) {
+      const tollTag = q.dispatch.roundTripTollUsd > 0 ? ` incl. $${q.dispatch.roundTripTollUsd.toFixed(0)} tolls` : "";
       rows.push(`
         <div class="summary-row">
-          <span>Extended Metro Dispatch (${q.dispatch.oneWayMiles} mi · ${q.dispatch.oneWayTrafficMins} min)</span>
+          <span>Dispatch &amp; Tolls (${q.dispatch.oneWayMiles} mi · ${q.dispatch.oneWayTrafficMins} min${tollTag})</span>
           <strong>+${formatUsd(q.travelFeeUsd)}</strong>
         </div>
       `);
     } else if (q.dispatch) {
       rows.push(`
         <div class="summary-row is-discount">
-          <span>Local Portland Dispatch (${q.dispatch.oneWayMiles} mi · ${q.dispatch.oneWayTrafficMins} min)</span>
+          <span>Local Dispatch &amp; Tolls (${q.dispatch.oneWayMiles} mi · ${q.dispatch.oneWayTrafficMins} min · $0 tolls)</span>
           <span>Included ($0)</span>
         </div>
       `);
@@ -1535,9 +1537,13 @@
     $("dispatch-eta-summary").textContent =
       `${d.oneWayMiles} mi from HQ · ${d.oneWayTrafficMins} min each way (${d.roundTripTrafficMins} min round-trip)`;
 
+    const tollText = d.roundTripTollUsd > 0
+      ? `Tolls: $${d.roundTripTollUsd.toFixed(2)} round-trip (${d.tollInfo.corridorName})`
+      : `Tolls: $0 (${(d.tollInfo && d.tollInfo.corridorName) || "No Tolls"})`;
+
     $("dispatch-cost-detail").textContent = d.withinFreeZone
-      ? `Core Portland Zone (≤ ${CFG.DISPATCH.FREE_LOCAL_RADIUS_MILES} mi): $0 customer trip fee · Internal dispatch budget: ${formatUsd(d.internalDispatchCostUsd)} (${d.source})`
-      : `Extended Metro Zone: +${formatUsd(d.customerTravelFeeUsd)} travel fee · Internal dispatch budget: ${formatUsd(d.internalDispatchCostUsd)} (${d.source})`;
+      ? `Core Portland Zone (≤ ${CFG.DISPATCH.FREE_LOCAL_RADIUS_MILES} mi): $0 customer fee · ${tollText} · Internal dispatch budget: ${formatUsd(d.internalDispatchCostUsd)}`
+      : `Dispatch & Tolls: +${formatUsd(d.customerTravelFeeUsd)} (${tollText}) · Internal dispatch budget: ${formatUsd(d.internalDispatchCostUsd)}`;
 
     if (d.cheapestFuel) {
       $("dispatch-fuel-detail").innerHTML =

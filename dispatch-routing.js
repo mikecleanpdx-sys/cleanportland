@@ -92,13 +92,14 @@
         headers: {
           "Content-Type": "application/json",
           "X-Goog-Api-Key": apiKey,
-          "X-Goog-FieldMask": "routes.duration,routes.staticDuration,routes.distanceMeters"
+          "X-Goog-FieldMask": "routes.duration,routes.staticDuration,routes.distanceMeters,routes.travelAdvisory.tollInfo"
         },
         body: JSON.stringify({
           origin: { location: { latLng: { latitude: hqLat, longitude: hqLng } } },
           destination: { location: { latLng: { latitude: destLat, longitude: destLng } } },
           travelMode: "DRIVE",
-          routingPreference: "TRAFFIC_AWARE"
+          routingPreference: "TRAFFIC_AWARE",
+          extraComputations: ["TOLLS"]
         }),
         signal: controller.signal
       });
@@ -110,11 +111,20 @@
       const parseSec = (s) => Number(String(s || "0").replace("s", "")) || 0;
       const liveMins = Math.max(2, Math.round(parseSec(route.duration) / 60));
       const baseMins = Math.max(2, Math.round(parseSec(route.staticDuration) / 60)) || liveMins;
+
+      let liveTollOneWayUsd = null;
+      const tollPrices = route.travelAdvisory && route.travelAdvisory.tollInfo && route.travelAdvisory.tollInfo.estimatedPrice;
+      if (Array.isArray(tollPrices) && tollPrices.length > 0) {
+        const p = tollPrices[0];
+        liveTollOneWayUsd = Number(((Number(p.units) || 0) + (Number(p.nanos) || 0) / 1e9).toFixed(2));
+      }
+
       return {
         oneWayMiles: Number((route.distanceMeters * METERS_TO_MILES).toFixed(1)),
         baseMinutes: baseMins,
         liveTrafficMinutes: liveMins,
-        source: "Google Routes Live Traffic API"
+        liveTollOneWayUsd,
+        source: "Google Routes Live Traffic & Tolls API"
       };
     } catch (_) {
       window.clearTimeout(timer);
@@ -133,6 +143,45 @@
     return { oneWayMiles: roadMiles, baseMinutes, source: "Portland Metro Road Estimate" };
   }
 
+  function estimateRegionalTolls(rawRoute, dispatchCfg, destLat, destLng, destAddress) {
+    const tollCfg = (dispatchCfg && dispatchCfg.TOLLS) || {};
+    if (rawRoute && typeof rawRoute.liveTollOneWayUsd === "number") {
+      const roundTrip = Number((rawRoute.liveTollOneWayUsd * 2).toFixed(2));
+      return {
+        oneWayUsd: rawRoute.liveTollOneWayUsd,
+        roundTripUsd: roundTrip,
+        corridorName: roundTrip > 0 ? "Live Google Routes Toll" : "No Tolls on Route",
+        hasToll: roundTrip > 0
+      };
+    }
+
+    const addr = String(destAddress || "").toLowerCase();
+    let oneWay = Number(tollCfg.CUSTOM_CONGESTION_TOLL_ONE_WAY_USD) || 0;
+    let corridorName = "No Tolls on Route";
+
+    // Detect Hood River / White Salmon / Bingen bridge crossing
+    if (/white salmon|bingen|lyle/.test(addr) || (Number.isFinite(destLat) && Number.isFinite(destLng) && destLat > 45.71 && destLng > -121.60)) {
+      oneWay += Number(tollCfg.HOOD_RIVER_BRIDGE_ONE_WAY_USD) || 3.50;
+      corridorName = "Hood River–White Salmon Bridge";
+    } else if (/stevenson|carson|north bonneville|skamania/.test(addr) || (Number.isFinite(destLat) && Number.isFinite(destLng) && destLat > 45.65 && destLng > -122.05 && destLng <= -121.60)) {
+      // Bridge of the Gods (Cascade Locks <-> Stevenson, WA)
+      oneWay += Number(tollCfg.BRIDGE_OF_THE_GODS_ONE_WAY_USD) || 3.00;
+      corridorName = "Bridge of the Gods (Cascade Locks)";
+    } else if (/vancouver|camas|washougal|battle ground|ridgefield|wa\b/.test(addr) || (Number.isFinite(destLat) && destLat > 45.615)) {
+      const ibToll = Number(tollCfg.INTERSTATE_BRIDGE_ONE_WAY_USD) || 0;
+      oneWay += ibToll;
+      corridorName = ibToll > 0 ? "I-5 / I-205 Columbia River Crossing" : "I-5 / I-205 Crossing (No Toll Active)";
+    }
+
+    const roundTripUsd = Number((oneWay * 2).toFixed(2));
+    return {
+      oneWayUsd: Number(oneWay.toFixed(2)),
+      roundTripUsd,
+      corridorName,
+      hasToll: roundTripUsd > 0
+    };
+  }
+
   function findCheapestFuelStation(dispatchCfg, destLat, destLng) {
     const stations = (dispatchCfg && dispatchCfg.PORTLAND_FUEL_STATIONS) || [];
     if (!stations.length) return null;
@@ -146,7 +195,7 @@
         ? Number(haversineMiles(destLat, destLng, st.lat, st.lng).toFixed(1))
         : distFromHq;
       const closestStopMiles = Math.min(distFromHq, distFromJob);
-      // Small detour penalty ($0.02/mi beyond 3mi) so crew doesn't drive 20mi out of the way for 2 cents
+      // Small detour penalty ($0.025/mi beyond 3mi) so crew doesn't drive 20mi out of the way for 2 cents
       const effectiveScore = st.pricePerGal + Math.max(0, closestStopMiles - 3) * 0.025;
       return { ...st, distFromHq, distFromJob, closestStopMiles, effectiveScore };
     });
@@ -169,9 +218,10 @@
   /**
    * Computes complete drive-time, live traffic delay, CONSERVATIVE fuel cost
    * (always calculated using the highest Portland pump price), cheapest fill-up
-   * station along the crew's corridor, crew windshield labor, and travel fee.
+   * station along the crew's corridor, round-trip tolls, crew windshield labor,
+   * and customer travel fee.
    */
-  function computeDispatchEconomics(rawRoute, dispatchCfg, timeWindowId, crewSize, rainProb, destLat, destLng) {
+  function computeDispatchEconomics(rawRoute, dispatchCfg, timeWindowId, crewSize, rainProb, destLat, destLng, destAddress) {
     const oneWayMiles = rawRoute.oneWayMiles;
     const roundTripMiles = Number((oneWayMiles * 2).toFixed(1));
     const profile = getWindowTrafficProfile(timeWindowId, rainProb);
@@ -184,9 +234,14 @@
 
     const freeRadius = dispatchCfg.FREE_LOCAL_RADIUS_MILES;
     const extraOneWayMiles = Math.max(0, oneWayMiles - freeRadius);
-    const customerTravelFeeUsd = extraOneWayMiles > 0
+    const mileageTravelFeeUsd = extraOneWayMiles > 0
       ? Math.round(extraOneWayMiles * 2 * dispatchCfg.CUSTOMER_PER_EXTRA_MILE_USD)
       : 0;
+
+    // Round-trip tolls (detected from Google Routes TOLLS or Columbia Gorge / OR-WA bridges)
+    const tollInfo = estimateRegionalTolls(rawRoute, dispatchCfg, destLat, destLng, destAddress);
+    const roundTripTollUsd = tollInfo.roundTripUsd;
+    const customerTravelFeeUsd = Math.round(mileageTravelFeeUsd + roundTripTollUsd);
 
     // Conservative fuel costing: ALWAYS use highest Portland pump price for cost math
     const vanMpg = dispatchCfg.VAN_MPG || 13.5;
@@ -206,7 +261,7 @@
 
     const crewTransitHours = roundTripTrafficMins / 60;
     const crewTransitCostUsd = Number((crewTransitHours * crewSize * dispatchCfg.CREW_DRIVE_HOURLY_USD).toFixed(2));
-    const internalDispatchCostUsd = Math.round(fleetFuelWearUsd + crewTransitCostUsd);
+    const internalDispatchCostUsd = Math.round(fleetFuelWearUsd + crewTransitCostUsd + roundTripTollUsd);
 
     return {
       oneWayMiles,
@@ -222,7 +277,10 @@
         ? (trafficDelayOneWayMins >= 8 ? "heavy" : trafficDelayOneWayMins >= 3 ? "moderate" : "light")
         : profile.tone,
       source: rawRoute.source,
-      withinFreeZone: extraOneWayMiles === 0,
+      withinFreeZone: extraOneWayMiles === 0 && !tollInfo.hasToll,
+      mileageTravelFeeUsd,
+      tollInfo,
+      roundTripTollUsd,
       customerTravelFeeUsd,
       vanMpg,
       gallonsNeeded,

@@ -55,6 +55,16 @@ window.CLEAN_PORTLAND_CONFIG = {
     // Conservative margin protection: ALWAYS calculate job fuel cost using the highest Portland pump price
     HIGHEST_FUEL_PRICE_USD: 4.79,
     HIGHEST_FUEL_BENCHMARK: "Downtown / Airport / Pearl Premium Station Benchmark",
+    // Regional toll crossings (one-way commercial 2-axle van rate; doubled automatically for round-trip)
+    TOLLS: {
+      // Active Columbia Gorge toll bridges
+      BRIDGE_OF_THE_GODS_ONE_WAY_USD: 3.00,
+      HOOD_RIVER_BRIDGE_ONE_WAY_USD: 3.50,
+      // I-5 / I-205 Portland-Vancouver crossings (currently $0; update here if OR/WA bridge tolling activates)
+      INTERSTATE_BRIDGE_ONE_WAY_USD: 0.00,
+      // Optional flat toll reserve for outer toll/ferry corridors or future ODOT congestion pricing
+      CUSTOM_CONGESTION_TOLL_ONE_WAY_USD: 0.00
+    },
     // Known low-cost Portland metro fill-up stations along key crew corridors (update prices anytime)
     PORTLAND_FUEL_STATIONS: [
       {
