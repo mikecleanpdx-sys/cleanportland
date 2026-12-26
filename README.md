@@ -25,4 +25,4 @@ Complete customer booking portal, Telegram Mini App, collaborative photo designe
 
 ## Contact
 
-Clean Portland (Est. 2002 · Oregon CCB# 214731) · 4720 NE Going St, Portland, OR 97218 · (503) 360-1454 · info@cleanportland.com · [CleanPortland.com](https://www.cleanportland.com)
+Clean Portland (Est. 2002 · Oregon CCB# 214731) · Michael C. Mills, President / CEO · 4720 NE Going St, Portland, OR 97218 · Office (503) 360-1454 · Cell (971) 506-1203 · info@cleanportland.com · [CleanPortland.com](https://www.cleanportland.com)

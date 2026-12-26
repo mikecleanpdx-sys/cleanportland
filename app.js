@@ -1244,7 +1244,7 @@
       `Total: ${formatUsd(booking.totalUsd)} | ${booking.paymentStatus}` +
       (booking.notes ? `\nNotes: ${booking.notes}` : "");
 
-    $("btn-receipt-sms").href = `sms:${CFG.BUSINESS.phoneHref}?&body=${encodeURIComponent(summaryText)}`;
+    $("btn-receipt-sms").href = `sms:${CFG.BUSINESS.cellHref || CFG.BUSINESS.phoneHref}?&body=${encodeURIComponent(summaryText)}`;
     $("btn-receipt-email").href = `mailto:${CFG.BUSINESS.email}?subject=${encodeURIComponent(`Clean Portland Package ${booking.id}`)}&body=${encodeURIComponent(summaryText)}`;
     $("btn-receipt-copy").dataset.summary = summaryText;
 
