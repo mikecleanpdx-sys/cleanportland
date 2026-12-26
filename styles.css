@@ -81,6 +81,10 @@ a:hover {
   font-family: var(--font-mono);
 }
 
+[hidden] {
+  display: none !important;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -488,6 +492,7 @@ a:hover {
   font-size: 0.76rem;
   color: var(--ink-ton);
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .service-cadence {
@@ -1271,14 +1276,25 @@ a:hover {
   .nav-tabs {
     order: 3;
     width: 100%;
+    max-width: 100%;
     justify-content: space-between;
+    overflow-x: auto;
+    gap: 2px;
   }
 
   .nav-tab {
-    flex: 1;
+    flex: 1 1 auto;
     text-align: center;
-    padding: 8px 8px;
-    font-size: 0.82rem;
+    padding: 7px 6px;
+    font-size: 0.76rem;
+  }
+
+  .nav-badge {
+    margin-left: 4px;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 5px;
+    font-size: 0.68rem;
   }
 
   .page-shell {

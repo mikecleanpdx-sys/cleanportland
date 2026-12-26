@@ -190,9 +190,18 @@
     if (state.paymentMethod === "ton_deposit") dueNowUsd = depositUsd;
     else if (state.paymentMethod === "ton_full") dueNowUsd = finalTotalUsd;
 
+    const tonDiscountForPreviewUsd = Math.round(afterSeasonalUsd * (CFG.TON.TON_DISCOUNT_PERCENT / 100));
+    const tonPreviewLoyaltyUsd = reward
+      ? Math.min(reward.discountUsd, Math.max(0, afterSeasonalUsd - tonDiscountForPreviewUsd))
+      : 0;
+    const tonPreviewTotalUsd = Math.max(0, afterSeasonalUsd - tonDiscountForPreviewUsd - tonPreviewLoyaltyUsd);
+    const tonPreviewDepositUsd = Math.round(tonPreviewTotalUsd * (CFG.TON.DEPOSIT_PERCENT / 100));
+
     const totalTon = usdToTon(finalTotalUsd);
     const depositTon = usdToTon(depositUsd);
     const dueNowTon = usdToTon(dueNowUsd);
+    const previewFullTon = usdToTon(tonPreviewTotalUsd);
+    const previewDepositTon = usdToTon(tonPreviewDepositUsd);
 
     const multiplier = isTonPay ? CFG.TON.TON_LOYALTY_MULTIPLIER : 1;
     const pointsEarned = Math.round(finalTotalUsd * CFG.TON.BASE_POINTS_PER_USD * multiplier);
@@ -211,6 +220,8 @@
       totalTon,
       depositTon,
       dueNowTon,
+      previewFullTon,
+      previewDepositTon,
       isTonPay,
       pointsEarned
     };
@@ -524,9 +535,9 @@
 
     $("summary-points-earned").textContent = `+${q.pointsEarned} Loyalty Pts${q.isTonPay ? " (2x TON)" : ""}`;
 
-    // Payment option amounts
-    $("pay-amt-deposit").textContent = formatTon(q.depositTon);
-    $("pay-amt-full").textContent = formatTon(q.totalTon);
+    // Payment option amounts (always show 5% TON-discounted preview on TON options)
+    $("pay-amt-deposit").textContent = formatTon(q.previewDepositTon);
+    $("pay-amt-full").textContent = formatTon(q.previewFullTon);
     $("pay-amt-onsite").textContent = "$0 due now";
 
     document.querySelectorAll(".pay-option").forEach((btn) => {
