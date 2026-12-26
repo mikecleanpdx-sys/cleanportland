@@ -2,27 +2,380 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Clean Portland — TON Ecosystem Integration</title>
-  <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 680px; margin: 60px auto; padding: 0 20px; line-height: 1.6; color: #1a1a1a; }
-    h1 { font-size: 2rem; margin-bottom: 0.25rem; }
-    .subtitle { color: #555; margin-top: 0; }
-    .card { background: #f4f7fb; border-left: 4px solid #0098ea; padding: 18px 20px; border-radius: 6px; margin: 24px 0; }
-    a { color: #0098ea; text-decoration: none; font-weight: 600; }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Clean Portland — Exterior Home Maintenance &amp; TON Mini App</title>
+  <meta name="description" content="Book exterior home maintenance in Portland, OR — gutter cleaning, roof moss removal, pressure washing, windows, and holiday lighting with Tonkeeper / TON Connect checkout and loyalty rewards." />
+  <meta property="og:title" content="Clean Portland — Exterior Maintenance &amp; TON Checkout" />
+  <meta property="og:description" content="Instant quotes, scheduling, and Tonkeeper / TON payments for Portland homeowners and commercial properties." />
+  <meta property="og:image" content="assets/hero-portland.jpg" />
+  <link rel="icon" type="image/png" href="assets/icon-192.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="styles.css" />
+
+  <!-- Telegram Mini App SDK (safe no-op outside Telegram) -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <!-- Official TON Connect UI SDK (supports Tonkeeper, MyTonWallet, Telegram Wallet) -->
+  <script src="https://unpkg.com/@tonconnect/ui@2.0.9/dist/tonconnect-ui.min.js"></script>
 </head>
 <body>
-  <h1>Clean Portland</h1>
-  <p class="subtitle">Exterior Home Maintenance &amp; Property Care — Portland, OR</p>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand-lockup" href="./" aria-label="Clean Portland Home">
+        <img class="brand-icon" src="assets/icon-192.png" alt="Clean Portland emblem" width="38" height="38" />
+        <div>
+          <div class="brand-name">Clean Portland</div>
+          <div class="brand-sub">Portland, OR &middot; Exterior Care</div>
+        </div>
+      </a>
 
-  <p>Clean Portland connects homeowners and businesses across the Portland metro area with professional exterior maintenance, including gutter cleaning, roof moss removal, pressure washing, and seasonal lighting.</p>
+      <nav class="nav-tabs" role="tablist" aria-label="Primary navigation">
+        <button id="tab-btn-book" class="nav-tab is-active" type="button" role="tab" aria-selected="true" data-tab="book">
+          Book Service
+        </button>
+        <button id="tab-btn-rewards" class="nav-tab" type="button" role="tab" aria-selected="false" data-tab="rewards">
+          Bookings &amp; Rewards
+          <span id="nav-bookings-count" class="nav-badge" hidden>0</span>
+        </button>
+        <button id="tab-btn-ton" class="nav-tab" type="button" role="tab" aria-selected="false" data-tab="ton">
+          TON &amp; Setup
+        </button>
+      </nav>
 
-  <div class="card">
-    <h2>The Open Network (TON) Ecosystem Integration</h2>
-    <p>Clean Portland is actively integrating <strong>The Open Network (TON)</strong> into our Telegram Mini App and customer portal. Upcoming features include TON Connect wallet verification, Toncoin (TON) payment support for exterior home maintenance services, and blockchain-backed customer loyalty rewards.</p>
+      <div class="header-actions">
+        <div id="ton-connect-btn" class="ton-connect-slot" aria-label="Connect Tonkeeper wallet"></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-shell">
+    <!-- TAB 1: BOOK SERVICE -->
+    <section id="panel-book" class="tab-panel is-active" role="tabpanel" aria-labelledby="tab-btn-book">
+      <section class="hero-section" aria-label="Clean Portland overview">
+        <div class="hero-copy">
+          <p class="hero-eyebrow">Licensed &amp; Insured &middot; Portland Metro</p>
+          <h1 class="hero-title">Spotless Portland exteriors, booked in 60 seconds.</h1>
+          <p class="hero-subtitle">
+            Select your gutter, roof moss, pressure washing, window, or seasonal lighting services for an instant quote. Connect <strong>Tonkeeper</strong> to save 5% with Toncoin and earn 2x loyalty rewards.
+          </p>
+
+          <div class="hero-meta-row">
+            <span class="meta-item"><span class="meta-star" aria-hidden="true">&#9733;</span> 4.9 / 5 (94 Reviews)</span>
+            <span class="meta-item">Same-Week Scheduling</span>
+            <span class="meta-item"><a href="tel:+15033601454">(503) 360-1454</a></span>
+          </div>
+
+          <div id="live-rate-pill" class="rate-pill" aria-live="polite">
+            <span>TON/USD:</span>
+            <span id="live-ton-rate" class="mono">Loading...</span>
+          </div>
+        </div>
+
+        <div class="hero-media">
+          <img src="assets/hero-portland.jpg" alt="Freshly maintained Portland Craftsman home with clean gutters, moss-free roof, and spotless driveway" />
+          <div class="hero-caption">Serving NE/SE/NW/SW Portland, Lake Oswego, Beaverton &amp; Vancouver</div>
+        </div>
+      </section>
+
+      <div class="booking-grid">
+        <div>
+          <!-- Step 1: Services -->
+          <section class="section-card" aria-labelledby="heading-services">
+            <div class="section-header">
+              <div>
+                <div class="section-step">Step 1</div>
+                <h2 id="heading-services" class="section-title">Choose exterior services</h2>
+              </div>
+              <span class="section-hint">Select one or bundle multiple</span>
+            </div>
+            <div id="service-list" class="service-list"></div>
+          </section>
+
+          <!-- Step 2: Property Size & Seasonal Plan -->
+          <section class="section-card" aria-labelledby="heading-property">
+            <div class="section-header">
+              <div>
+                <div class="section-step">Step 2</div>
+                <h2 id="heading-property" class="section-title">Property size &amp; care cadence</h2>
+              </div>
+            </div>
+
+            <div id="property-size-list" class="size-grid" role="radiogroup" aria-label="Property size"></div>
+
+            <label class="plan-toggle-row" for="seasonal-plan-toggle">
+              <div>
+                <div class="plan-toggle-title">Spring &amp; Fall Seasonal Maintenance Plan (Save 15%)</div>
+                <div class="plan-toggle-sub">Priority Pacific Northwest storm-season scheduling with twice-yearly reminders.</div>
+              </div>
+              <input id="seasonal-plan-toggle" class="switch-input" type="checkbox" />
+            </label>
+          </section>
+
+          <!-- Step 3: Schedule & Contact -->
+          <section class="section-card" aria-labelledby="heading-schedule">
+            <div class="section-header">
+              <div>
+                <div class="section-step">Step 3</div>
+                <h2 id="heading-schedule" class="section-title">Date, arrival window &amp; address</h2>
+              </div>
+            </div>
+
+            <form id="booking-form" class="form-grid" novalidate>
+              <div class="field-group">
+                <label class="field-label" for="input-date">Preferred Date</label>
+                <input id="input-date" class="field-input" type="date" required />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="input-area">Portland Service Area</label>
+                <select id="input-area" class="field-select"></select>
+              </div>
+
+              <div class="field-group is-full">
+                <span class="field-label">Arrival Window</span>
+                <div id="time-window-list" class="window-grid" role="radiogroup" aria-label="Arrival window"></div>
+              </div>
+
+              <div class="field-group is-full">
+                <label class="field-label" for="input-address">Street Address</label>
+                <input id="input-address" class="field-input" type="text" placeholder="e.g. 4720 NE Going St, Portland, OR" autocomplete="street-address" required />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="input-name">Your Name</label>
+                <input id="input-name" class="field-input" type="text" placeholder="Full name" autocomplete="name" required />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="input-phone">Phone or Email</label>
+                <input id="input-phone" class="field-input" type="text" placeholder="(503) 555-0199 or you@email.com" required />
+              </div>
+
+              <div class="field-group is-full">
+                <label class="field-label" for="input-notes">Access Notes (Optional)</label>
+                <textarea id="input-notes" class="field-textarea" placeholder="Gate code, pets in yard, steep roof pitch, or specific areas to focus on..."></textarea>
+              </div>
+            </form>
+          </section>
+        </div>
+
+        <!-- Sticky Summary & Checkout -->
+        <aside class="checkout-card" aria-label="Quote summary and Tonkeeper checkout">
+          <h2 class="checkout-title">Instant Quote &amp; Checkout</h2>
+
+          <div id="wallet-connected-bar" class="wallet-connected-bar" hidden>
+            <span class="wallet-connected-label">Tonkeeper Connected</span>
+            <span id="connected-wallet-short" class="mono"></span>
+          </div>
+
+          <div id="summary-items" class="summary-items"></div>
+
+          <div class="summary-total-box">
+            <div>
+              <div class="total-label" id="summary-due-label">Estimated Total</div>
+              <div class="total-usd" id="summary-total-usd">$0</div>
+            </div>
+            <div>
+              <div class="total-ton" id="summary-total-ton">0.00 TON</div>
+              <div class="total-points" id="summary-points-earned">+0 Loyalty Pts</div>
+            </div>
+          </div>
+
+          <div class="payment-methods" role="radiogroup" aria-label="Payment method">
+            <button id="pay-opt-deposit" class="pay-option is-selected" type="button" data-pay="ton_deposit">
+              <div>
+                <div class="pay-option-title">Tonkeeper &middot; 25% Deposit</div>
+                <div class="pay-option-sub">Save 5% on total + earn 2x loyalty points</div>
+              </div>
+              <span id="pay-amt-deposit" class="pay-option-amt">0 TON</span>
+            </button>
+
+            <button id="pay-opt-full" class="pay-option" type="button" data-pay="ton_full">
+              <div>
+                <div class="pay-option-title">Tonkeeper &middot; Pay Full in TON</div>
+                <div class="pay-option-sub">Fastest on-site handoff + 5% off + 2x points</div>
+              </div>
+              <span id="pay-amt-full" class="pay-option-amt">0 TON</span>
+            </button>
+
+            <button id="pay-opt-onsite" class="pay-option is-onsite" type="button" data-pay="onsite">
+              <div>
+                <div class="pay-option-title">Book Now, Pay On-Site</div>
+                <div class="pay-option-sub">Card, check, or cash after job completion</div>
+              </div>
+              <span id="pay-amt-onsite" class="pay-option-amt">$0 due now</span>
+            </button>
+          </div>
+
+          <div id="merchant-setup-notice" class="wallet-notice" hidden>
+            <strong>CleanPortland Receiving Wallet Needed:</strong> Paste your full Tonkeeper address (<span class="mono">UQC7...APf0</span>) to enable live TON transactions.
+            <br />
+            <button id="btn-open-wallet-setup" class="wallet-notice-btn" type="button">Set Receiving Wallet</button>
+          </div>
+
+          <p id="checkout-error" class="form-error" hidden role="alert"></p>
+
+          <button id="btn-checkout" class="btn-primary is-ton" type="button">
+            Connect Tonkeeper &amp; Book
+          </button>
+
+          <p class="checkout-footnote">
+            Free rescheduling &amp; 24-hour cancellation protection. Need urgent storm clearing? Call <a href="tel:+15033601454">(503) 360-1454</a>.
+          </p>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB 2: BOOKINGS & REWARDS -->
+    <section id="panel-rewards" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-rewards">
+      <div class="rewards-layout">
+        <div>
+          <div class="loyalty-banner">
+            <div class="loyalty-tier-label" id="loyalty-tier-name">Raindrop Member</div>
+            <div class="loyalty-points-big"><span id="loyalty-points-balance">0</span> pts</div>
+            <p class="loyalty-sub" id="loyalty-wallet-caption">Connect Tonkeeper to link your wallet rewards and earn 2x points on every exterior visit.</p>
+            <div class="loyalty-progress-track" aria-hidden="true">
+              <div id="loyalty-progress-fill" class="loyalty-progress-fill" style="width: 8%"></div>
+            </div>
+            <p class="loyalty-sub" id="loyalty-next-tier">250 pts until your first $25 service credit</p>
+          </div>
+
+          <section class="section-card">
+            <div class="section-header">
+              <div>
+                <div class="section-step">Redeem</div>
+                <h2 class="section-title">TON Loyalty Credits</h2>
+              </div>
+            </div>
+            <div id="reward-list" class="reward-list"></div>
+          </section>
+        </div>
+
+        <section class="section-card">
+          <div class="section-header">
+            <div>
+              <div class="section-step">History</div>
+              <h2 class="section-title">Your Clean Portland Bookings</h2>
+            </div>
+            <button id="btn-new-booking-shortcut" class="btn-secondary" type="button">+ New Booking</button>
+          </div>
+          <div id="booking-history-list" class="booking-history-list"></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- TAB 3: TON ECOSYSTEM & OWNER SETUP -->
+    <section id="panel-ton" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-ton">
+      <div class="ton-grid">
+        <section class="section-card">
+          <div class="section-header">
+            <div>
+              <div class="section-step">Owner Setup</div>
+              <h2 class="section-title">CleanPortland Tonkeeper Receiving Wallet</h2>
+            </div>
+          </div>
+
+          <p class="hero-subtitle" style="margin-bottom: 16px;">
+            Open Tonkeeper &rarr; select your <strong>CleanPortland</strong> wallet (<span class="mono">UQC7...APf0</span>) &rarr; tap <strong>Receive</strong> &rarr; copy the full 48-character address and paste it below.
+          </p>
+
+          <div class="field-group">
+            <label class="field-label" for="input-merchant-wallet">Receiving Tonkeeper Address (UQ... or EQ...)</label>
+            <input id="input-merchant-wallet" class="field-input mono" type="text" placeholder="UQC7........................................APf0" spellcheck="false" />
+          </div>
+
+          <div class="inline-actions">
+            <button id="btn-save-merchant-wallet" class="btn-primary is-ton" type="button" style="width: auto; padding: 11px 18px;">Save Receiving Wallet</button>
+            <button id="btn-use-connected-wallet" class="btn-secondary" type="button">Use My Connected Tonkeeper</button>
+            <button id="btn-clear-merchant-wallet" class="btn-secondary" type="button">Clear Local Override</button>
+          </div>
+
+          <p id="merchant-wallet-status" class="section-hint" style="margin-top: 12px;"></p>
+
+          <div id="config-copy-block" hidden>
+            <p class="field-label" style="margin-top: 16px;">Permanent GitHub Config Line (<span class="mono">config.js</span>)</p>
+            <div id="config-snippet" class="code-snippet"></div>
+            <div class="inline-actions">
+              <button id="btn-copy-config-snippet" class="btn-secondary" type="button">Copy Line for config.js</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="section-card">
+          <div class="section-header">
+            <div>
+              <div class="section-step">Go-Live Checklist</div>
+              <h2 class="section-title">Telegram Mini App &amp; TON Connect</h2>
+            </div>
+          </div>
+
+          <ol class="checklist-list">
+            <li><strong>Tonkeeper Manifest Ready:</strong> <span class="mono">tonconnect-manifest.json</span>, <span class="mono">terms.html</span>, <span class="mono">privacy.html</span>, and brand icons are bundled and automatically resolved from your live URL.</li>
+            <li><strong>GitHub Pages Hosting:</strong> In your GitHub repo Settings &rarr; Pages, choose Branch <span class="mono">main</span> / <span class="mono">/ (root)</span> to publish live at <span class="mono">mikecleanpdx-sys.github.io/cleanportland/</span> (or point <span class="mono">cleanportland.com</span>).</li>
+            <li><strong>Connect Telegram Bot:</strong> Open <span class="mono">@BotFather</span> in Telegram &rarr; <span class="mono">/newbot</span> &rarr; <span class="mono">/newapp</span> &rarr; paste your live URL. Customers can open Clean Portland directly inside Telegram and pay with Tonkeeper.</li>
+            <li><strong>Non-Custodial Security:</strong> All Toncoin payments transfer directly from the customer's Tonkeeper wallet to your CleanPortland Tonkeeper wallet with zero middleman fees.</li>
+          </ol>
+
+          <div class="receipt-box" style="margin-top: 18px; margin-bottom: 0;">
+            <div class="receipt-row">
+              <span>Environment</span>
+              <strong id="diag-env" class="mono">Web Browser</strong>
+            </div>
+            <div class="receipt-row">
+              <span>TON Connect SDK</span>
+              <strong id="diag-sdk" class="mono">Checking...</strong>
+            </div>
+            <div class="receipt-row">
+              <span>Manifest URL</span>
+              <strong id="diag-manifest" class="mono" style="font-size: 0.75rem; word-break: break-all;"></strong>
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div>
+        <strong>Clean Portland</strong> &middot; 4720 NE Going St, Portland, OR 97218 &middot; <a href="tel:+15033601454">(503) 360-1454</a>
+      </div>
+      <div class="footer-links">
+        <a href="https://www.cleanportland.com" target="_blank" rel="noopener noreferrer">CleanPortland.com</a>
+        <a href="mailto:info@cleanportland.com">info@cleanportland.com</a>
+        <a href="terms.html">Terms</a>
+        <a href="privacy.html">Privacy</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Booking Confirmation Modal -->
+  <div id="receipt-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="receipt-modal-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <div class="section-step" id="receipt-status-eyebrow">Booking Confirmed</div>
+          <h2 id="receipt-modal-title" class="section-title">We're on your schedule!</h2>
+        </div>
+        <button id="btn-close-modal" class="modal-close" type="button" aria-label="Close receipt">&times;</button>
+      </div>
+
+      <div id="receipt-details" class="receipt-box"></div>
+
+      <div class="modal-actions">
+        <a id="btn-receipt-sms" class="btn-primary" href="#" style="text-align: center; text-decoration: none;">Send Dispatch Text to Clean Portland</a>
+        <a id="btn-receipt-email" class="btn-secondary" href="#" style="text-align: center; text-decoration: none;">Email Receipt</a>
+        <button id="btn-receipt-copy" class="btn-secondary" type="button">Copy Summary</button>
+      </div>
+    </div>
   </div>
 
-  <p>Main Website: <a href="https://cleanportland.com">CleanPortland.com</a></p>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
