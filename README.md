@@ -1,22 +1,27 @@
-# Clean Portland — Exterior Maintenance & TON Mini App
+# Clean Portland — Exterior Maintenance, Aerial Estimator & TON Mini App
 
-Instant exterior home maintenance quoting, appointment scheduling, **Tonkeeper / TON Connect 2.0** checkout, and loyalty rewards for Portland, OR homeowners and commercial properties.
+Complete customer booking portal, Telegram Mini App, collaborative photo designer, and supply operations platform for **Clean Portland** (Portland, OR), wired directly to your **CleanPortland Tonkeeper TON W5** wallet (`UQC734J5Ib-Zne3dj6den0_pSblmGcWjnYV4dePC9fUJAPf0`).
 
-## What's Included
+## Features Included
 
-- **Instant Service Estimator & Scheduler (`index.html`, `app.js`, `styles.css`)** — Multi-service quotes (Gutter Cleaning, Roof Moss Removal & Soft Wash, Pressure Washing, Window Cleaning, Seasonal Holiday Lighting, Solar Panel Wash) with live TON/USD conversion, property size tiers, and Spring & Fall seasonal plan savings.
-- **Real Tonkeeper / TON Connect 2.0 Checkout** — Official `@tonconnect/ui` integration supporting Tonkeeper (including W5 & Multichain wallets), 25% TON deposit or full-balance Toncoin payments, automatic 5% TON discount, and 2x wallet-linked loyalty points.
-- **Telegram Mini App Ready** — Integrated `telegram-web-app.js` SDK with automatic expand, haptic feedback, and Telegram user prefill.
-- **TON Connect Verification Bundle** — `tonconnect-manifest.json`, `terms.html`, `privacy.html`, and optimized brand icons (`assets/icon-192.png`, `assets/icon-512.png`).
+1. **Aerial Property Measurement & Custom Package Builder (`property-measure.js`, `index.html`, `app.js`)**
+   - Enter any Portland address to geocode and pull real OpenStreetMap / Metro GIS building footprints, computing exact **roofline linear feet** (gutters & holiday lights) and **roof area (sq ft)**.
+   - Interactive **Esri Satellite Map** with click-to-measure roofline tracing, 1-click **Google Earth 3D** & **Street View** links, editable window counts & driveway square footage, plus optional **Google Solar & Street View API** upgrade slot in `config.js`.
+   - Automatic multi-service bundle discounts (8%–15% off) and a full **Holiday Light Display Designer** (Front / Front+Sides / Full 360° / Custom Map Trace, C9 LED bulb styles, tree wraps, ridge peaks, walkway stakes, and off-season storage).
+2. **Photo Design Studio, Full Bill of Materials (BOM) & Weather Timeline (`plan-designer.js`)**
+   - Customers snap or upload photos of their property directly from their phone and tap to place numbered design pins for your crew.
+   - Generates a transparent line-by-line **Materials & Crew Labor Cost Sheet** with 1-click **Print / Save PDF** and text export.
+   - Pulls live **7-Day Portland Weather** (Open-Meteo) and adapts the phase-by-phase timeline to customer **life circumstances** (work-from-home quiet mornings, pets/kids, HOA notice, phased visits, or firm holiday/event deadlines).
+3. **Automatic Inventory Watcher & Smart Buying Engine (`inventory-buyer.js`)**
+   - Tracks core consumables (C9 LED bulbs, SPT-1 wire spools, roof/gutter clips, zinc moss concentrate, DI window resin, gutter bags) and automatically reserves stock when customer packages are booked.
+   - Compares multi-supplier pricing against target prices and Portland seasonality to flag **Auto-Buy Ready**, **Best Time to Buy**, or **Peak Pricing Hold**, and generates guarded **Purchase Orders (PO)** with 1-click CSV export.
+4. **Tonkeeper / TON Connect 2.0 & Telegram Mini App (`tonconnect-manifest.json`, `config.js`)**
+   - Official `@tonconnect/ui` v2 wallet connection & live Toncoin checkout (25% deposit or full balance, 5% TON discount, 2x loyalty points) plus Telegram WebApp SDK readiness.
 
-## 3-Step Go-Live Checklist
+## 2-Step Go-Live Checklist
 
-1. **Tonkeeper receiving wallet configured**
-   Your CleanPortland Tonkeeper wallet (`UQC734J5Ib-Zne3dj6den0_pSblmGcWjnYV4dePC9fUJAPf0`) is already wired into [`config.js`](./config.js). You can update pricing, discounts, or wallet settings there anytime.
-2. **Enable GitHub Pages**
-   In this repository on GitHub, go to **Settings → Pages → Build and deployment**, choose **Deploy from a branch** → `main` / `/ (root)` → **Save**. Your app will be live at `https://mikecleanpdx-sys.github.io/cleanportland/`.
-3. **Link to Telegram Mini App (optional)**
-   Message `@BotFather` in Telegram → `/newbot` (or select your bot) → `/newapp` → paste your GitHub Pages URL (`https://mikecleanpdx-sys.github.io/cleanportland/`).
+1. **Enable GitHub Pages** — Merge this branch into `main`, then go to **Settings → Pages → Build and deployment** → Branch `main` / `/ (root)` → **Save**. Your live URL will be `https://mikecleanpdx-sys.github.io/cleanportland/`.
+2. **Link Telegram Mini App (optional)** — Message `@BotFather` → `/newapp` → paste your GitHub Pages URL.
 
 ## Contact
 

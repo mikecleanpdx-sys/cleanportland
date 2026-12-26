@@ -1,11 +1,10 @@
 /**
  * Clean Portland — Single Configuration File
  *
- * QUICK LAUNCH:
- * 1. Paste your Tonkeeper receiving address into TON.MERCHANT_WALLET below
- *    (open Tonkeeper -> Receive -> Copy your UQ... or EQ... address).
- * 2. Optional: set TELEGRAM.BOT_USERNAME once your @BotFather Mini App is created.
- * 3. Commit & push to GitHub Pages (or deploy to cleanportland.com).
+ * Your CleanPortland Tonkeeper wallet is already configured below.
+ * Optional: add a Google Maps Platform key (Solar + Street View APIs enabled)
+ * in PROPERTY_DATA.GOOGLE_MAPS_API_KEY to enhance free OSM/satellite measurements
+ * with Google Solar pitched-roof insights and embedded Street View previews.
  */
 window.CLEAN_PORTLAND_CONFIG = {
   BUSINESS: {
@@ -30,8 +29,18 @@ window.CLEAN_PORTLAND_CONFIG = {
     ]
   },
 
+  PROPERTY_DATA: {
+    // Optional: paste a Google Maps API key (Solar API + Street View Static API)
+    // Leave empty to use free OpenStreetMap/Metro GIS building footprints + Esri Satellite imagery
+    GOOGLE_MAPS_API_KEY: "",
+    // Default map center (Clean Portland HQ, Portland OR)
+    DEFAULT_LAT: 45.5558,
+    DEFAULT_LNG: -122.6143,
+    DEFAULT_ZOOM: 19
+  },
+
   TON: {
-    // CleanPortland Tonkeeper receiving wallet address
+    // CleanPortland Tonkeeper receiving wallet address (TON W5)
     MERCHANT_WALLET: "UQC734J5Ib-Zne3dj6den0_pSblmGcWjnYV4dePC9fUJAPf0",
     // Automatically resolves tonconnect-manifest.json from the current host
     MANIFEST_URL: new URL("tonconnect-manifest.json", window.location.href).href,
@@ -47,30 +56,60 @@ window.CLEAN_PORTLAND_CONFIG = {
   },
 
   TELEGRAM: {
-    // Optional: your Telegram handle or bot username (without @) for direct booking handoff
     SUPPORT_USERNAME: "",
     BOT_USERNAME: ""
   },
 
-  PROPERTY_SIZES: [
-    {
-      id: "single",
-      label: "1-Story Home",
-      detail: "Up to 1,800 sq ft",
-      multiplier: 1.0
-    },
-    {
-      id: "two_story",
-      label: "2-Story Home",
-      detail: "1,800 – 3,000 sq ft",
-      multiplier: 1.35
-    },
-    {
-      id: "large_commercial",
-      label: "3-Story / Commercial",
-      detail: "3,000+ sq ft",
-      multiplier: 1.75
-    }
+  STORY_TIERS: [
+    { id: "1", stories: 1, label: "1-Story", multiplier: 1.0 },
+    { id: "2", stories: 2, label: "2-Story", multiplier: 1.22 },
+    { id: "3", stories: 3, label: "3-Story / Comm.", multiplier: 1.48 }
+  ],
+
+  // Dynamic unit pricing powered by exact property measurements
+  PRICING_RATES: {
+    gutterPerLinearFt: 1.25,
+    gutterMinUsd: 155,
+
+    roofMossPerSqFt: 0.24,
+    roofMossMinUsd: 295,
+
+    windowPerUnit: 9.5,
+    windowMinUsd: 145,
+
+    pressureWashPerSqFt: 0.36,
+    pressureWashMinUsd: 175,
+
+    solarPerPanel: 12,
+    solarMinUsd: 120,
+
+    holidayLightPerLinearFt: 4.75,
+    holidayLightMinUsd: 290,
+    holidayTreeWrapEach: 95,
+    holidayRidgePerLinearFt: 2.25,
+    holidayWalkwayPerLinearFt: 1.85,
+    holidayStorageFee: 55
+  },
+
+  // Automatic custom package bundle discounts
+  BUNDLE_TIERS: [
+    { minServices: 4, discountPercent: 15, label: "Whole-Property Bundle (15% off)" },
+    { minServices: 3, discountPercent: 12, label: "3-Service Package Savings (12% off)" },
+    { minServices: 2, discountPercent: 8, label: "2-Service Bundle Savings (8% off)" }
+  ],
+
+  HOLIDAY_ZONES: [
+    { id: "front", label: "Front Roofline", factor: 0.38, desc: "Street-facing fascia & entry gables" },
+    { id: "front_sides", label: "Front + Sides", factor: 0.72, desc: "Corner-lot & driveway visibility" },
+    { id: "full_360", label: "Full 360° Roofline", factor: 1.0, desc: "Complete perimeter wrap" },
+    { id: "custom_trace", label: "Custom Map Trace", factor: 1.0, desc: "Uses exact feet traced on satellite map" }
+  ],
+
+  HOLIDAY_STYLES: [
+    { id: "warm_white_c9", label: "Warm White C9", swatch: "#FFE4A3", addPerFt: 0, desc: "Timeless architectural glow" },
+    { id: "classic_multi", label: "Classic Multi-Color C9", swatch: "#E5484D", addPerFt: 0, desc: "Red, green, gold, blue & orange" },
+    { id: "cool_icicle", label: "Cool White Icicles", swatch: "#C8EEFF", addPerFt: 0.65, desc: "Crisp winter cascade along eaves" },
+    { id: "smart_rgb", label: "Smart RGB Color-Change", swatch: "#0098EA", addPerFt: 1.5, desc: "App-controlled year-round colors" }
   ],
 
   SERVICES: [
@@ -78,55 +117,49 @@ window.CLEAN_PORTLAND_CONFIG = {
       id: "gutter_cleaning",
       name: "Gutter Cleaning & Downspout Flush",
       shortName: "Gutter Cleaning",
-      basePrice: 175,
-      duration: "1.5 – 2 hrs",
-      cadence: "Recommended Spring & Fall",
-      description: "Hand-scoop debris, clear roof valleys, flush all downspouts, and tidy ground haul-away."
+      unitLabel: "linear ft",
+      cadence: "Spring & Fall",
+      description: "Hand-scoop debris, clear roof valleys, flush downspouts, and haul away."
     },
     {
       id: "roof_moss",
       name: "Roof Moss Removal & Soft Wash",
       shortName: "Roof Moss Removal",
-      basePrice: 360,
-      duration: "2.5 – 4 hrs",
-      cadence: "Every 3 – 5 years",
-      description: "Roof-safe low-pressure removal with preventative zinc/soft-wash treatment built for PNW rain."
-    },
-    {
-      id: "pressure_washing",
-      name: "Driveway & Exterior Pressure Wash",
-      shortName: "Pressure Washing",
-      basePrice: 220,
-      duration: "2 – 3 hrs",
-      cadence: "Annual refresh",
-      description: "Deep surface cleaning for concrete driveways, walkways, patios, and algae-stained stonework."
+      unitLabel: "sq ft roof",
+      cadence: "Every 3 – 5 yrs",
+      description: "Roof-safe low-pressure removal with preventative zinc/soft-wash treatment."
     },
     {
       id: "window_cleaning",
       name: "Interior & Exterior Window Cleaning",
       shortName: "Window Cleaning",
-      basePrice: 195,
-      duration: "2 hrs",
-      cadence: "2 – 4x per year",
-      description: "Streak-free purified glass wash, screen brushing, and sill detailing across all accessible panes."
+      unitLabel: "windows",
+      cadence: "2 – 4x / year",
+      description: "Purified streak-free glass wash, screen brushing, and sill detailing."
+    },
+    {
+      id: "pressure_washing",
+      name: "Driveway & Exterior Pressure Wash",
+      shortName: "Pressure Washing",
+      unitLabel: "sq ft concrete",
+      cadence: "Annual refresh",
+      description: "High-pressure surface cleaning for driveways, walkways, patios & stone."
     },
     {
       id: "holiday_lighting",
-      name: "Seasonal & Holiday Lighting",
+      name: "Custom Holiday Light Display",
       shortName: "Holiday Lighting",
-      basePrice: 340,
-      duration: "2 – 3 hrs",
+      unitLabel: "linear ft lit",
       cadence: "Install + Takedown",
-      description: "Custom-fit commercial-grade roofline and tree lighting with safe clips and scheduled removal."
+      description: "Custom-cut commercial LED roofline, tree wraps, ridge lines & scheduled removal."
     },
     {
       id: "solar_wash",
       name: "Solar Panel Gentle Wash",
       shortName: "Solar Panel Wash",
-      basePrice: 145,
-      duration: "1 hr",
-      cadence: "Every 6 – 12 months",
-      description: "Deionized soft-brush cleaning to remove pollen, fir needles, and grime for peak energy output."
+      unitLabel: "panels",
+      cadence: "Every 6 – 12 mos",
+      description: "Deionized soft-brush cleaning for pollen, fir needles, and peak output."
     }
   ],
 
@@ -137,7 +170,7 @@ window.CLEAN_PORTLAND_CONFIG = {
   ],
 
   LOYALTY_REWARDS: [
-    { id: "credit_25", points: 250, discountUsd: 25, label: "$25 Service Credit", detail: "Apply instantly to any exterior booking" },
+    { id: "credit_25", points: 250, discountUsd: 25, label: "$25 Service Credit", detail: "Apply instantly to any custom package" },
     { id: "credit_60", points: 550, discountUsd: 60, label: "$60 Maintenance Credit", detail: "Great for Spring or Fall gutter tune-ups" },
     { id: "credit_120", points: 1000, discountUsd: 120, label: "$120 Cascade VIP Credit", detail: "Unlock priority storm-season dispatch" }
   ]
