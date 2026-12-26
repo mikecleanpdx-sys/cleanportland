@@ -30,13 +30,82 @@ window.CLEAN_PORTLAND_CONFIG = {
   },
 
   PROPERTY_DATA: {
-    // Optional: paste a Google Maps API key (Solar API + Street View Static API)
-    // Leave empty to use free OpenStreetMap/Metro GIS building footprints + Esri Satellite imagery
+    // Optional: paste a Google Maps API key (Solar API + Street View + Routes Live Traffic enabled)
+    // Leave empty to use free OpenStreetMap footprints + Esri Satellite + OSRM Road Routing
     GOOGLE_MAPS_API_KEY: "",
     // Default map center (Clean Portland HQ, Portland OR)
-    DEFAULT_LAT: 45.5558,
-    DEFAULT_LNG: -122.6143,
+    DEFAULT_LAT: 45.55582,
+    DEFAULT_LNG: -122.61435,
     DEFAULT_ZOOM: 19
+  },
+
+  DISPATCH: {
+    HQ_ADDRESS: "4720 NE Going St, Portland, OR 97218",
+    HQ_LAT: 45.55582,
+    HQ_LNG: -122.61435,
+    // Core Portland zone within 8 miles of HQ has $0 customer trip surcharge
+    FREE_LOCAL_RADIUS_MILES: 8,
+    // Transparent customer travel fee per round-trip mile outside core 8-mile zone
+    CUSTOMER_PER_EXTRA_MILE_USD: 2.25,
+    // Commercial service van MPG (loaded with ladders, tanks & washer) + non-fuel maintenance/mile
+    VAN_MPG: 13.5,
+    VAN_MAINT_PER_MILE_USD: 0.34,
+    // Internal crew windshield rate per technician hour
+    CREW_DRIVE_HOURLY_USD: 32,
+    // Conservative margin protection: ALWAYS calculate job fuel cost using the highest Portland pump price
+    HIGHEST_FUEL_PRICE_USD: 4.79,
+    HIGHEST_FUEL_BENCHMARK: "Downtown / Airport / Pearl Premium Station Benchmark",
+    // Known low-cost Portland metro fill-up stations along key crew corridors (update prices anytime)
+    PORTLAND_FUEL_STATIONS: [
+      {
+        name: "Costco Business Center Fuel (NE 138th)",
+        address: "4849 NE 138th Ave, Portland, OR 97230",
+        lat: 45.5582,
+        lng: -122.5214,
+        pricePerGal: 3.49,
+        corridor: "NE Portland / I-84 / I-205"
+      },
+      {
+        name: "ARCO AM/PM (NE Sandy Blvd)",
+        address: "5510 NE Sandy Blvd, Portland, OR 97213",
+        lat: 45.5453,
+        lng: -122.6061,
+        pricePerGal: 3.65,
+        corridor: "Near Clean Portland HQ (NE Going)"
+      },
+      {
+        name: "Fred Meyer Fuel (SE Hawthorne / Glisan)",
+        address: "6615 NE Glisan St, Portland, OR 97213",
+        lat: 45.5266,
+        lng: -122.5952,
+        pricePerGal: 3.69,
+        corridor: "Central Eastside / SE Portland"
+      },
+      {
+        name: "Costco Fuel (Tigard / Lake Oswego)",
+        address: "7850 SW Dartmouth St, Tigard, OR 97223",
+        lat: 45.4368,
+        lng: -122.7574,
+        pricePerGal: 3.47,
+        corridor: "Lake Oswego / SW Portland / Tigard"
+      },
+      {
+        name: "Costco Fuel (Beaverton / Hillsboro)",
+        address: "15901 SW Jenkins Rd, Beaverton, OR 97006",
+        lat: 45.5021,
+        lng: -122.8413,
+        pricePerGal: 3.49,
+        corridor: "Beaverton / Westside / Hwy 26"
+      },
+      {
+        name: "Costco Fuel (Vancouver, WA)",
+        address: "6720 NE 84th St, Vancouver, WA 98665",
+        lat: 45.6833,
+        lng: -122.6034,
+        pricePerGal: 3.45,
+        corridor: "Vancouver / I-205 North"
+      }
+    ]
   },
 
   TON: {

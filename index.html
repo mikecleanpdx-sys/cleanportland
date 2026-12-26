@@ -148,6 +148,30 @@
               <span id="scan-source-badge" class="scan-source-tag">Portland Metro Footprint</span>
             </div>
 
+            <div id="dispatch-traffic-bar" class="dispatch-bar" aria-live="polite">
+              <div>
+                <div class="dispatch-main">
+                  <strong>Crew Dispatch &amp; Traffic:</strong>
+                  <span id="dispatch-eta-summary" class="mono">Calculating route from HQ...</span>
+                </div>
+                <div id="dispatch-cost-detail" class="dispatch-sub">
+                  Free local mobilization within 8 mi of 4720 NE Going St HQ
+                </div>
+                <div id="dispatch-fuel-detail" class="dispatch-sub" style="color: var(--ink-secondary); margin-top: 4px;">
+                  Fuel costed conservatively at max Portland pump price · Finding cheapest fill-up stop...
+                </div>
+              </div>
+              <div class="dispatch-actions">
+                <span id="dispatch-traffic-pill" class="buy-signal is-watch">Traffic</span>
+                <a id="link-traffic-route" class="tool-btn" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer">
+                  Live Traffic Route &nearr;
+                </a>
+                <a id="link-cheapest-fuel" class="tool-btn" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer">
+                  Cheapest Fuel &nearr;
+                </a>
+              </div>
+            </div>
+
             <div id="streetview-preview" class="streetview-preview" hidden>
               <img id="streetview-img" src="" alt="Google Street View facade for window counting" />
               <div class="streetview-caption">
@@ -868,6 +892,7 @@
   <script src="config.js"></script>
   <script src="property-measure.js"></script>
   <script src="property-records.js"></script>
+  <script src="dispatch-routing.js"></script>
   <script src="plan-designer.js"></script>
   <script src="inventory-buyer.js"></script>
   <script src="app.js"></script>

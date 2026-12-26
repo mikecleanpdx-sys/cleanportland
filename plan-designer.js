@@ -135,7 +135,7 @@
    * Generates a transparent, line-by-line Bill of Materials & Labor breakdown
    * matching the measured property dimensions and custom package selections.
    */
-  function buildDetailedBOM(quote, property, holiday, holidayCalc, pinCount) {
+  function buildDetailedBOM(quote, property, holiday, holidayCalc, pinCount, dispatch) {
     const materials = [];
     const labor = [];
     let totalCrewHours = 0;
@@ -289,6 +289,18 @@
       });
     }
 
+    if (dispatch) {
+      const cheapNote = dispatch.cheapestFuel
+        ? ` · Fill up at ${dispatch.cheapestFuel.name} (~$${dispatch.cheapestFuel.pricePerGal.toFixed(2)}/gal, saves $${dispatch.fuelMarginSavedUsd.toFixed(2)}/trip)`
+        : "";
+      labor.push({
+        category: "Dispatch, Traffic & Fuel",
+        item: `Round-trip crew transit (${dispatch.roundTripMiles} mi · ${dispatch.roundTripTrafficMins} min w/ ${dispatch.trafficLevel}) · Costed at max Portland fuel $${dispatch.highestFuelPrice.toFixed(2)}/gal ($${dispatch.budgetedFuelCostUsd.toFixed(2)} fuel + $${dispatch.vanMaintenanceUsd.toFixed(2)} wear + $${dispatch.crewTransitCostUsd.toFixed(0)} transit labor)${cheapNote}`,
+        hours: Number((dispatch.roundTripTrafficMins / 60).toFixed(1)),
+        costUsd: dispatch.customerTravelFeeUsd
+      });
+    }
+
     const totalMaterialUsd = materials.reduce((s, m) => s + m.costUsd, 0);
     const totalLaborUsd = labor.reduce((s, l) => s + l.costUsd, 0);
 
@@ -306,9 +318,10 @@
    * Builds a realistic phase-by-phase timeline factoring in:
    * - Total estimated crew hours & crew size
    * - Live Portland 7-day weather forecast (rain/wind/freeze holds)
+   * - Real-time traffic & round-trip drive time from Clean Portland HQ
    * - Customer's selected life circumstances & target deadline
    */
-  function buildProjectTimeline(bom, quote, weather, selectedLifeIds, targetDeadline, hasPhotos) {
+  function buildProjectTimeline(bom, quote, weather, selectedLifeIds, targetDeadline, hasPhotos, dispatch) {
     const activeLife = LIFE_CIRCUMSTANCES.filter((c) => selectedLifeIds.has(c.id));
     const needsDryRoof = quote.items.some((i) => i.id === "roof_moss" || i.id === "window_cleaning" || i.id === "holiday_lighting");
     const splitPhases = selectedLifeIds.has("phased_visits") || bom.totalCrewHours > 5.5;
@@ -316,6 +329,10 @@
     const extraLeadDays = activeLife.reduce((sum, c) => sum + c.extraLeadDays, 0);
     const extraHours = activeLife.reduce((sum, c) => sum + c.extraHours, 0);
     const adjustedHours = Number((bom.totalCrewHours + extraHours).toFixed(1));
+    const driveMinsOneWay = dispatch ? dispatch.oneWayTrafficMins : 0;
+    const driveNote = dispatch
+      ? ` Crew drive time: ~${dispatch.oneWayTrafficMins} min each way (${dispatch.oneWayMiles} mi from HQ, ${dispatch.trafficLevel}).`
+      : "";
 
     const days = (weather && weather.days) || [];
     const holdDays = days.filter((d) => d.status === "hold").length;
@@ -349,9 +366,10 @@
       },
       {
         step: splitPhases ? "Phase 2 · Core Exterior Prep (Day 1)" : "Phase 2 · On-Site Execution",
-        duration: `${splitPhases ? (adjustedHours * 0.55).toFixed(1) : adjustedHours} hrs · ${bom.crewSize}-Tech Crew`,
+        duration: `${splitPhases ? (adjustedHours * 0.55).toFixed(1) : adjustedHours} hrs · ${bom.crewSize}-Tech Crew${driveMinsOneWay ? ` + ${driveMinsOneWay}m drive` : ""}`,
         detail:
-          `Target window: ${recommendedDay ? `${recommendedDay.dayLabel} (${recommendedDay.badge})` : "Next clear weather slot"}. ` +
+          `Target window: ${recommendedDay ? `${recommendedDay.dayLabel} (${recommendedDay.badge})` : "Next clear weather slot"}.` +
+          driveNote + " " +
           (selectedLifeIds.has("wfh_quiet") ? "Quiet-morning schedule honored (power tools after 12 PM). " : "") +
           (selectedLifeIds.has("pets_kids") ? "Gate-check & pet-safe rinse protocol active." : "Full ground haul-away & downspout check included.")
       }

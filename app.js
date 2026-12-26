@@ -4,6 +4,7 @@
   const CFG = window.CLEAN_PORTLAND_CONFIG;
   const PM = window.CleanPortlandMeasure;
   const REC = window.CleanPortlandRecords;
+  const DISP = window.CleanPortlandDispatch;
   const PLAN = window.CleanPortlandPlanner;
   const INV = window.CleanPortlandInventory;
   const STORAGE_KEYS = {
@@ -63,6 +64,7 @@
     lifeCircumstances: new Set(),
     targetDeadline: "",
     weather: null,
+    routeRaw: null,
 
     timeWindowId: "morning",
     paymentMethod: "ton_deposit", // ton_deposit | ton_full | onsite
@@ -278,6 +280,27 @@
     return reward;
   }
 
+  function getDispatchEconomics() {
+    if (!DISP || !CFG.DISPATCH) return null;
+    const raw =
+      state.routeRaw ||
+      DISP.buildFallbackRoute(CFG.DISPATCH.HQ_LAT, CFG.DISPATCH.HQ_LNG, state.property.lat, state.property.lng);
+    const crewSize = state.property.stories >= 2 || state.selectedServices.size >= 2 ? 2 : 1;
+    const rainProb =
+      state.weather && state.weather.days && state.weather.days[0]
+        ? state.weather.days[0].rainProb
+        : 20;
+    return DISP.computeDispatchEconomics(
+      raw,
+      CFG.DISPATCH,
+      state.timeWindowId,
+      crewSize,
+      rainProb,
+      state.property.lat,
+      state.property.lng
+    );
+  }
+
   function computeQuote() {
     const tier = getStoryTier();
     const items = CFG.SERVICES.filter((svc) => state.selectedServices.has(svc.id)).map((svc) => {
@@ -295,17 +318,21 @@
     const seasonalDiscountUsd = state.seasonalPlan ? Math.round(afterBundleUsd * 0.10) : 0;
     const afterSeasonalUsd = Math.max(0, afterBundleUsd - seasonalDiscountUsd);
 
+    const dispatch = getDispatchEconomics();
+    const travelFeeUsd = dispatch ? dispatch.customerTravelFeeUsd : 0;
+    const beforeTonUsd = afterSeasonalUsd + travelFeeUsd;
+
     const isTonPay = state.paymentMethod === "ton_deposit" || state.paymentMethod === "ton_full";
     const tonDiscountUsd = isTonPay
-      ? Math.round(afterSeasonalUsd * (CFG.TON.TON_DISCOUNT_PERCENT / 100))
+      ? Math.round(beforeTonUsd * (CFG.TON.TON_DISCOUNT_PERCENT / 100))
       : 0;
 
     const reward = getAppliedReward();
     const loyaltyDiscountUsd = reward
-      ? Math.min(reward.discountUsd, Math.max(0, afterSeasonalUsd - tonDiscountUsd))
+      ? Math.min(reward.discountUsd, Math.max(0, beforeTonUsd - tonDiscountUsd))
       : 0;
 
-    const finalTotalUsd = Math.max(0, afterSeasonalUsd - tonDiscountUsd - loyaltyDiscountUsd);
+    const finalTotalUsd = Math.max(0, beforeTonUsd - tonDiscountUsd - loyaltyDiscountUsd);
     const depositUsd = Math.round(finalTotalUsd * (CFG.TON.DEPOSIT_PERCENT / 100));
 
     let dueNowUsd = 0;
@@ -313,11 +340,11 @@
     else if (state.paymentMethod === "ton_full") dueNowUsd = finalTotalUsd;
 
     // Preview TON amounts always reflect the 5% TON discount
-    const tonPreviewDiscount = Math.round(afterSeasonalUsd * (CFG.TON.TON_DISCOUNT_PERCENT / 100));
+    const tonPreviewDiscount = Math.round(beforeTonUsd * (CFG.TON.TON_DISCOUNT_PERCENT / 100));
     const tonPreviewLoyalty = reward
-      ? Math.min(reward.discountUsd, Math.max(0, afterSeasonalUsd - tonPreviewDiscount))
+      ? Math.min(reward.discountUsd, Math.max(0, beforeTonUsd - tonPreviewDiscount))
       : 0;
-    const tonPreviewTotalUsd = Math.max(0, afterSeasonalUsd - tonPreviewDiscount - tonPreviewLoyalty);
+    const tonPreviewTotalUsd = Math.max(0, beforeTonUsd - tonPreviewDiscount - tonPreviewLoyalty);
     const tonPreviewDepositUsd = Math.round(tonPreviewTotalUsd * (CFG.TON.DEPOSIT_PERCENT / 100));
 
     const totalTon = usdToTon(finalTotalUsd);
@@ -336,6 +363,8 @@
       bundleTier,
       bundleDiscountUsd,
       seasonalDiscountUsd,
+      travelFeeUsd,
+      dispatch,
       tonDiscountUsd,
       loyaltyDiscountUsd,
       reward,
@@ -395,6 +424,7 @@
     renderCheckout();
     renderFullPlan();
     loadWeatherForProperty(state.property.lat, state.property.lng);
+    loadDispatchRouteForProperty(state.property);
     ingestPropertyRecords(state.property);
   }
 
@@ -806,6 +836,8 @@
         state.timeWindowId = btn.dataset.windowId;
         triggerHaptic("light");
         renderTimeWindows();
+        renderDispatchBar();
+        renderCheckout();
       });
     });
   }
@@ -850,6 +882,22 @@
         <div class="summary-row is-discount">
           <span>Spring &amp; Fall Care Plan (10% off)</span>
           <span>-${formatUsd(q.seasonalDiscountUsd)}</span>
+        </div>
+      `);
+    }
+
+    if (q.travelFeeUsd > 0 && q.dispatch) {
+      rows.push(`
+        <div class="summary-row">
+          <span>Extended Metro Dispatch (${q.dispatch.oneWayMiles} mi · ${q.dispatch.oneWayTrafficMins} min)</span>
+          <strong>+${formatUsd(q.travelFeeUsd)}</strong>
+        </div>
+      `);
+    } else if (q.dispatch) {
+      rows.push(`
+        <div class="summary-row is-discount">
+          <span>Local Portland Dispatch (${q.dispatch.oneWayMiles} mi · ${q.dispatch.oneWayTrafficMins} min)</span>
+          <span>Included ($0)</span>
         </div>
       `);
     }
@@ -1337,7 +1385,7 @@
   function renderWeatherAndTimeline() {
     if (!PLAN) return;
     const q = computeQuote();
-    const bom = PLAN.buildDetailedBOM(q, state.property, state.holiday, computeHolidayPrice(), getTotalPinCount());
+    const bom = PLAN.buildDetailedBOM(q, state.property, state.holiday, computeHolidayPrice(), getTotalPinCount(), q.dispatch);
 
     // Weather strip
     const days = (state.weather && state.weather.days) || [];
@@ -1380,7 +1428,8 @@
       state.weather,
       state.lifeCircumstances,
       state.targetDeadline,
-      state.photos.length > 0
+      state.photos.length > 0,
+      q.dispatch
     );
 
     $("timeline-headline").textContent = timeline.deadlineNote;
@@ -1400,7 +1449,7 @@
   function renderFullPlan() {
     if (!PLAN) return;
     const q = computeQuote();
-    const bom = PLAN.buildDetailedBOM(q, state.property, state.holiday, computeHolidayPrice(), getTotalPinCount());
+    const bom = PLAN.buildDetailedBOM(q, state.property, state.holiday, computeHolidayPrice(), getTotalPinCount(), q.dispatch);
 
     $("bom-address-tag").textContent = state.property.address;
     $("bom-mat-total").textContent = formatUsd(bom.totalMaterialUsd);
@@ -1427,6 +1476,7 @@
       ["Materials + Crew Subtotal", formatUsd(q.subtotalUsd)],
       ...(q.bundleDiscountUsd ? [[q.bundleTier.label, `-${formatUsd(q.bundleDiscountUsd)}`]] : []),
       ...(q.seasonalDiscountUsd ? [["Spring & Fall Care Plan (10% off)", `-${formatUsd(q.seasonalDiscountUsd)}`]] : []),
+      ...(q.travelFeeUsd ? [[`Extended Metro Dispatch (${q.dispatch.oneWayMiles} mi)`, `+${formatUsd(q.travelFeeUsd)}`]] : []),
       ...(q.tonDiscountUsd ? [[`Tonkeeper Savings (${CFG.TON.TON_DISCOUNT_PERCENT}% off)`, `-${formatUsd(q.tonDiscountUsd)}`]] : []),
       ...(q.loyaltyDiscountUsd ? [[q.reward.label, `-${formatUsd(q.loyaltyDiscountUsd)}`]] : []),
       ["Final Package Total (USD)", `<strong>${formatUsd(q.finalTotalUsd)}</strong>`],
@@ -1442,19 +1492,20 @@
 
   function buildPlainTextFullPlan() {
     const q = computeQuote();
-    const bom = PLAN.buildDetailedBOM(q, state.property, state.holiday, computeHolidayPrice(), getTotalPinCount());
-    const tl = PLAN.buildProjectTimeline(bom, q, state.weather, state.lifeCircumstances, state.targetDeadline, state.photos.length > 0);
+    const bom = PLAN.buildDetailedBOM(q, state.property, state.holiday, computeHolidayPrice(), getTotalPinCount(), q.dispatch);
+    const tl = PLAN.buildProjectTimeline(bom, q, state.weather, state.lifeCircumstances, state.targetDeadline, state.photos.length > 0, q.dispatch);
     const p = state.property;
 
     const lines = [
       `CLEAN PORTLAND — FULL PROPERTY PLAN & COST SHEET`,
       `Address: ${p.address}`,
       `Measurements: ${p.stories}-Story | ${p.perimeterFt} ft roofline | ${p.roofSqFt} sq ft roof | ${p.windows} windows | ${p.drivewaySqFt} sq ft concrete`,
+      ...(q.dispatch ? [`Dispatch & Traffic: ${q.dispatch.oneWayMiles} mi one-way (${q.dispatch.oneWayTrafficMins} min w/ ${q.dispatch.trafficLevel}) | Round-trip ${q.dispatch.roundTripMiles} mi | Travel Fee: ${q.travelFeeUsd ? formatUsd(q.travelFeeUsd) : "$0 (Local Core Zone)"}`] : []),
       ``,
       `MATERIALS (${formatUsd(bom.totalMaterialUsd)}):`,
       ...bom.materials.map((m) => `- ${m.category}: ${m.item} (${m.qty}) — ${formatUsd(m.costUsd)}`),
       ``,
-      `CREW LABOR (${formatUsd(bom.totalLaborUsd)}, ${bom.totalCrewHours} hrs, ${bom.crewSize}-tech crew):`,
+      `CREW LABOR & DISPATCH (${formatUsd(bom.totalLaborUsd)}, ${bom.totalCrewHours} hrs on-site, ${bom.crewSize}-tech crew):`,
       ...bom.labor.map((l) => `- ${l.category}: ${l.item} (${l.hours} hrs) — ${l.costUsd > 0 ? formatUsd(l.costUsd) : "Included"}`),
       ``,
       `PACKAGE TOTAL: ${formatUsd(q.finalTotalUsd)} (${formatTon(q.totalTon)} via Tonkeeper)`,
@@ -1473,6 +1524,63 @@
       lines.push(``, `PHOTO DESIGN PINS:`, ...pinLines);
     }
     return lines.join("\n");
+  }
+
+  // ---------- Real-Time Traffic, Drive Time & Dispatch Cost ----------
+  function renderDispatchBar() {
+    if (!DISP || !CFG.DISPATCH) return;
+    const d = getDispatchEconomics();
+    if (!d) return;
+
+    $("dispatch-eta-summary").textContent =
+      `${d.oneWayMiles} mi from HQ · ${d.oneWayTrafficMins} min each way (${d.roundTripTrafficMins} min round-trip)`;
+
+    $("dispatch-cost-detail").textContent = d.withinFreeZone
+      ? `Core Portland Zone (≤ ${CFG.DISPATCH.FREE_LOCAL_RADIUS_MILES} mi): $0 customer trip fee · Internal dispatch budget: ${formatUsd(d.internalDispatchCostUsd)} (${d.source})`
+      : `Extended Metro Zone: +${formatUsd(d.customerTravelFeeUsd)} travel fee · Internal dispatch budget: ${formatUsd(d.internalDispatchCostUsd)} (${d.source})`;
+
+    if (d.cheapestFuel) {
+      $("dispatch-fuel-detail").innerHTML =
+        `<strong>Fuel Guard:</strong> Costed at max Portland price <span class="mono">$${d.highestFuelPrice.toFixed(2)}/gal</span> ($${d.budgetedFuelCostUsd.toFixed(2)}) &middot; ` +
+        `<strong>Cheapest Fill-Up:</strong> ${escapeHtml(d.cheapestFuel.name)} (<span class="mono">~$${d.cheapestFuel.pricePerGal.toFixed(2)}/gal</span>, saves <span class="mono">$${d.fuelMarginSavedUsd.toFixed(2)}</span>/trip)`;
+      $("link-cheapest-fuel").href = d.cheapestFuel.mapsUrl;
+      $("link-cheapest-fuel").textContent = `Cheapest Fuel (~$${d.cheapestFuel.pricePerGal.toFixed(2)}) ↗`;
+    } else {
+      $("dispatch-fuel-detail").textContent = `Fuel costed at max Portland benchmark $${d.highestFuelPrice.toFixed(2)}/gal ($${d.budgetedFuelCostUsd.toFixed(2)}).`;
+      $("link-cheapest-fuel").href = d.liveGasSearchUrl;
+    }
+
+    const pill = $("dispatch-traffic-pill");
+    pill.textContent = d.trafficLevel;
+    pill.className = `buy-signal ${d.trafficTone === "heavy" ? "is-buy_now" : d.trafficTone === "moderate" ? "is-wait" : "is-seasonal_deal"}`;
+
+    $("link-traffic-route").href = DISP.buildGoogleMapsTrafficUrl(
+      CFG.DISPATCH.HQ_ADDRESS,
+      state.property.address,
+      state.property.lat,
+      state.property.lng
+    );
+  }
+
+  async function loadDispatchRouteForProperty(prop) {
+    if (!DISP || !CFG.DISPATCH || !prop) return;
+    // Instant fallback render so UI never stalls
+    state.routeRaw = DISP.buildFallbackRoute(CFG.DISPATCH.HQ_LAT, CFG.DISPATCH.HQ_LNG, prop.lat, prop.lng);
+    renderDispatchBar();
+    renderCheckout();
+
+    const liveRoute = await DISP.calculateRoute(
+      CFG.DISPATCH.HQ_LAT,
+      CFG.DISPATCH.HQ_LNG,
+      prop.lat,
+      prop.lng,
+      getGoogleMapsKey()
+    );
+    if (liveRoute) {
+      state.routeRaw = liveRoute;
+      renderDispatchBar();
+      renderCheckout();
+    }
   }
 
   // ---------- PortlandMaps Permits, County Title/Deed & RMLS Property Dossier ----------
