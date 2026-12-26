@@ -3,6 +3,7 @@
 
   const CFG = window.CLEAN_PORTLAND_CONFIG;
   const PM = window.CleanPortlandMeasure;
+  const REC = window.CleanPortlandRecords;
   const PLAN = window.CleanPortlandPlanner;
   const INV = window.CleanPortlandInventory;
   const STORAGE_KEYS = {
@@ -394,6 +395,7 @@
     renderCheckout();
     renderFullPlan();
     loadWeatherForProperty(state.property.lat, state.property.lng);
+    ingestPropertyRecords(state.property);
   }
 
   async function scanEnteredAddress(rawQuery) {
@@ -1468,6 +1470,98 @@
     return lines.join("\n");
   }
 
+  // ---------- PortlandMaps Permits, County Title/Deed & RMLS Property Dossier ----------
+  async function ingestPropertyRecords(prop) {
+    if (!REC || !prop) return;
+    $("dossier-status-badge").textContent = "Querying PortlandMaps GIS...";
+
+    const existing = REC.getDossierByAddress(prop.address);
+    const [taxlot, permits] = await Promise.all([
+      REC.fetchPortlandTaxlot(prop.lat, prop.lng),
+      REC.fetchPortlandPermits(prop.lat, prop.lng)
+    ]);
+
+    const countyPortal = REC.detectCountyPortal(taxlot && taxlot.county, prop.address);
+    const insights = REC.analyzeExteriorInsights(taxlot, permits);
+
+    const dossier = REC.upsertDossier({
+      address: prop.address,
+      lat: prop.lat,
+      lng: prop.lng,
+      measurements: {
+        stories: prop.stories,
+        perimeterFt: prop.perimeterFt,
+        roofSqFt: prop.roofSqFt,
+        windows: prop.windows,
+        drivewaySqFt: prop.drivewaySqFt
+      },
+      countyName: countyPortal.name,
+      taxlot: taxlot || (existing && existing.taxlot) || null,
+      permits: permits.length ? permits : ((existing && existing.permits) || []),
+      insights
+    });
+
+    renderPropertyDossier(dossier, countyPortal, Boolean(taxlot || permits.length));
+  }
+
+  function renderPropertyDossier(dossier, countyPortal, liveHit) {
+    if (!REC || !dossier) return;
+    const t = dossier.taxlot;
+    const permits = dossier.permits || [];
+    const portal = countyPortal || REC.detectCountyPortal(t && t.county, dossier.address);
+
+    $("dossier-status-badge").textContent = liveHit
+      ? `Live PortlandMaps · ${portal.name}`
+      : `Dossier Saved · ${portal.name}`;
+
+    const facts = [
+      ["County Jurisdiction", portal.name],
+      ["Record Owner / Occupancy", t && t.ownerName ? `${t.ownerName} (${t.occupancy})` : "Click County Assessor link below"],
+      ["Year Built & Type", t && t.yearBuilt ? `${t.yearBuilt}${t.propertyType ? ` · ${t.propertyType}` : ""}` : "Verify on PortlandMaps"],
+      ["Assessor Bldg / Lot", t && (t.bldgSqFt || t.lotSqFt) ? `${t.bldgSqFt ? t.bldgSqFt.toLocaleString() + " sq ft" : "—"} / ${t.lotSqFt ? t.lotSqFt.toLocaleString() + " sq ft lot" : "—"}` : `${state.property.roofSqFt.toLocaleString()} sq ft est.`],
+      ["Last Sale / Deed Date", t && t.lastSaleDate ? `${t.lastSaleDate}${t.lastSalePrice ? ` (${formatUsd(t.lastSalePrice)})` : ""}` : "Check County Recorder"],
+      ["Taxlot / Market Value", t && (t.propertyId || t.totalMarketValue) ? `${t.propertyId ? "#" + t.propertyId : ""}${t.totalMarketValue ? ` · ${formatUsd(t.totalMarketValue)}` : ""}` : "Public record link below"]
+    ];
+
+    $("dossier-facts").innerHTML = facts
+      .map(([k, v]) => `<div class="dossier-fact"><div class="dossier-fact-label">${escapeHtml(k)}</div><div class="dossier-fact-val">${escapeHtml(v)}</div></div>`)
+      .join("");
+
+    $("dossier-insights").innerHTML = (dossier.insights || [])
+      .map((line) => `<li>${escapeHtml(line)}</li>`)
+      .join("");
+
+    $("dossier-permit-count").textContent = String(permits.length);
+    if (permits.length === 0) {
+      $("dossier-permit-list").innerHTML = `
+        <div class="permit-row" style="color: var(--ink-muted);">
+          No City of Portland BDS permits returned at these coordinates (or property is outside City of Portland limits / offline preview). Open <strong>PortlandMaps</strong> or <strong>${escapeHtml(portal.name)}</strong> below to verify full historical permits.
+        </div>
+      `;
+    } else {
+      $("dossier-permit-list").innerHTML = permits.slice(0, 20).map((pm) => `
+        <div class="permit-row">
+          <div class="permit-top">
+            <strong>${escapeHtml(pm.type)} <span class="mono" style="color: var(--ink-muted); font-weight: 500;">${escapeHtml(pm.permitNumber)}</span></strong>
+            <span class="mono" style="font-size: 0.72rem; color: var(--ink-ton);">${escapeHtml(pm.issuedDate || pm.finaledDate || "On file")} &middot; ${escapeHtml(pm.status)}</span>
+          </div>
+          <div style="color: var(--ink-secondary);">${escapeHtml(pm.description)}${pm.valuation ? ` &middot; <strong>${formatUsd(pm.valuation)}</strong>` : ""}</div>
+        </div>
+      `).join("");
+    }
+
+    $("dossier-portal-links").innerHTML = `
+      <a class="tool-btn" href="${REC.buildPortlandMapsUrl(dossier.address)}" target="_blank" rel="noopener noreferrer">PortlandMaps Permits &nearr;</a>
+      <a class="tool-btn" href="${portal.assessorUrl}" target="_blank" rel="noopener noreferrer">${escapeHtml(portal.name.split(",")[0])} Assessor &nearr;</a>
+      <a class="tool-btn" href="${portal.recorderUrl}" target="_blank" rel="noopener noreferrer">County Deeds &amp; Title &nearr;</a>
+      <a class="tool-btn" href="${REC.buildPublicListingSearchUrl(dossier.address)}" target="_blank" rel="noopener noreferrer">RMLS / Listing Lookup &nearr;</a>
+    `;
+
+    $("input-rmls-notes").value = dossier.rmlsNotes || "";
+    $("input-deed-notes").value = dossier.deedNotes || "";
+    $("dossier-archive-count").textContent = String(REC.loadDossiers().length);
+  }
+
   // ---------- Automatic Inventory Watcher & Smart Buying Engine ----------
   function renderSupplyOps() {
     if (!INV) return;
@@ -1907,6 +2001,30 @@
       renderSupplyOps();
       triggerHaptic("success");
       showToast(`${po.id} generated ($${po.totalUsd.toFixed(2)}, saved $${po.totalSavedUsd.toFixed(2)})!`);
+    });
+
+    // Property Dossier save & export events
+    $("btn-save-dossier-notes").addEventListener("click", () => {
+      if (!REC) return;
+      REC.updateDossierNotes(state.property.address, {
+        rmlsNotes: $("input-rmls-notes").value.trim(),
+        deedNotes: $("input-deed-notes").value.trim()
+      });
+      $("dossier-archive-count").textContent = String(REC.loadDossiers().length);
+      showToast("Saved RMLS & County Deed notes to Property Dossier!");
+    });
+
+    $("btn-export-dossiers").addEventListener("click", () => {
+      if (!REC) return;
+      const all = REC.loadDossiers();
+      const blob = new Blob([JSON.stringify(all, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `cleanportland-property-dossiers-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Exported ${all.length} ingested property dossier(s)!`);
     });
 
     // Receipt modal

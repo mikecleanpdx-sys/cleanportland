@@ -216,6 +216,43 @@
             </div>
 
             <div id="story-tier-list" class="size-grid" role="radiogroup" aria-label="Building stories"></div>
+
+            <!-- Live PortlandMaps Permits, County Title/Deed & RMLS Dossier -->
+            <div id="property-dossier" class="dossier-box">
+              <div class="dossier-head">
+                <div>
+                  <div class="section-step">Auto-Ingested Property Intelligence</div>
+                  <h3 style="margin: 2px 0 0; font-size: 0.98rem; font-weight: 800;">PortlandMaps Permits, County Deed &amp; RMLS Dossier</h3>
+                </div>
+                <span id="dossier-status-badge" class="scan-source-tag">Syncing PortlandMaps...</span>
+              </div>
+
+              <div id="dossier-facts" class="dossier-facts"></div>
+
+              <p class="field-label" style="margin: 0 0 4px;">Exterior Maintenance &amp; Real Estate Insights</p>
+              <ul id="dossier-insights" class="insight-list"></ul>
+
+              <p class="field-label" style="margin: 0 0 6px;">PortlandMaps Building Permits &amp; Past Work (<span id="dossier-permit-count">0</span>)</p>
+              <div id="dossier-permit-list" class="permit-list"></div>
+
+              <div id="dossier-portal-links" class="dossier-links"></div>
+
+              <div class="form-grid" style="margin-bottom: 10px;">
+                <div class="field-group">
+                  <label class="field-label" for="input-rmls-notes">RMLS / Listing Notes (Broker RESO or Manual Import)</label>
+                  <input id="input-rmls-notes" class="field-input" type="text" placeholder="e.g. RMLS #2541092 · Comp roof 2018 · 3 bed / 2.5 bath · HOA" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="input-deed-notes">County Title / Deed Notes</label>
+                  <input id="input-deed-notes" class="field-input" type="text" placeholder="e.g. Warranty Deed #2023-04122 · Shared driveway easement" />
+                </div>
+              </div>
+
+              <div class="inline-actions" style="margin-top: 0;">
+                <button id="btn-save-dossier-notes" class="tool-btn" type="button">Save to Property Dossier</button>
+                <button id="btn-export-dossiers" class="tool-btn" type="button">Export All Ingested Dossiers (<span id="dossier-archive-count">0</span>) JSON</button>
+              </div>
+            </div>
           </section>
 
           <!-- Step 2: Custom Service Package & Holiday Light Builder -->
@@ -830,6 +867,7 @@
 
   <script src="config.js"></script>
   <script src="property-measure.js"></script>
+  <script src="property-records.js"></script>
   <script src="plan-designer.js"></script>
   <script src="inventory-buyer.js"></script>
   <script src="app.js"></script>

@@ -2093,6 +2093,95 @@ a:hover {
   font-size: 0.82rem;
 }
 
+/* PortlandMaps Permits, County Title/Deed & RMLS Property Dossier */
+.dossier-box {
+  margin-top: 16px;
+  padding: 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-light);
+  background: var(--bg-canvas);
+}
+
+.dossier-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.dossier-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.dossier-fact {
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  border: 1px solid var(--border-light);
+}
+
+.dossier-fact-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.dossier-fact-val {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  margin-top: 2px;
+  word-break: break-word;
+}
+
+.insight-list {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.permit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 240px;
+  overflow-y: auto;
+  margin-bottom: 12px;
+}
+
+.permit-row {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  border: 1px solid var(--border-light);
+  font-size: 0.8rem;
+}
+
+.permit-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+
+.dossier-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
 @media print {
   .site-header,
   .site-footer,
@@ -2229,7 +2318,8 @@ a:hover {
   .bulb-grid,
   .holiday-addons,
   .bom-summary-grid,
-  .life-grid {
+  .life-grid,
+  .dossier-facts {
     grid-template-columns: 1fr;
   }
 
