@@ -268,6 +268,15 @@
         const priceUsd = Math.max(R.solarMinUsd, Math.round(p.solarPanels * R.solarPerPanel * (tier.stories > 1 ? 1.1 : 1)));
         return { priceUsd, metricNote: `${p.solarPanels} panels` };
       }
+      case "remodel_painting": {
+        const scopeSqFt = Math.max(400, Math.round(p.footprintSqFt * 0.45));
+        const priceUsd = Math.max(R.remodelPaintingMinUsd || 650, Math.round(scopeSqFt * (R.remodelPaintingPerSqFt || 1.65)));
+        return { priceUsd, metricNote: `~${scopeSqFt.toLocaleString()} sq ft est.` };
+      }
+      case "excavation_sewer": {
+        const priceUsd = R.excavationSewerBaseUsd || 495;
+        return { priceUsd, metricNote: "Scope + dispatch" };
+      }
       default:
         return { priceUsd: 175, metricNote: "" };
     }
@@ -336,6 +345,14 @@
         case "solar_wash":
           directMaterialsUsd += Math.round(item.priceUsd * 0.10);
           directCrewHours += 0.6 + p.solarPanels * 0.04;
+          break;
+        case "remodel_painting":
+          directMaterialsUsd += Math.round(item.priceUsd * 0.22);
+          directCrewHours += Math.max(3.0, item.priceUsd / 170);
+          break;
+        case "excavation_sewer":
+          directMaterialsUsd += Math.round(item.priceUsd * 0.18);
+          directCrewHours += 2.5;
           break;
       }
     }

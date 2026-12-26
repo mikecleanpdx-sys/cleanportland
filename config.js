@@ -9,7 +9,9 @@
 window.CLEAN_PORTLAND_CONFIG = {
   BUSINESS: {
     name: "Clean Portland",
-    tagline: "Exterior Home Maintenance & Property Care",
+    tagline: "Exterior Home Maintenance, Holiday & Event Lighting",
+    established: 2002,
+    ccbLicense: "214731",
     city: "Portland, OR",
     address: "4720 NE Going St, Portland, OR 97218",
     phoneDisplay: "(503) 360-1454",
@@ -176,7 +178,11 @@ window.CLEAN_PORTLAND_CONFIG = {
     holidayTreeWrapEach: 95,
     holidayRidgePerLinearFt: 2.25,
     holidayWalkwayPerLinearFt: 1.85,
-    holidayStorageFee: 55
+    holidayStorageFee: 55,
+
+    remodelPaintingPerSqFt: 1.65,
+    remodelPaintingMinUsd: 650,
+    excavationSewerBaseUsd: 495
   },
 
   // Automatic custom package bundle discounts
@@ -248,6 +254,22 @@ window.CLEAN_PORTLAND_CONFIG = {
       unitLabel: "panels",
       cadence: "Every 6 – 12 mos",
       description: "Deionized soft-brush cleaning for pollen, fir needles, and peak output."
+    },
+    {
+      id: "remodel_painting",
+      name: "Remodeling, Kitchen/Bath & Painting",
+      shortName: "Remodeling & Painting",
+      unitLabel: "sq ft scope",
+      cadence: "Commercial & Res.",
+      description: "Licensed General Contracting (CCB# 214731): interior/exterior painting, kitchen & bath remodels."
+    },
+    {
+      id: "excavation_sewer",
+      name: "Excavation & Sewer Inspection / Repair",
+      shortName: "Excavation & Sewer",
+      unitLabel: "site assessment",
+      cadence: "Licensed CCB# 214731",
+      description: "Sewer line scope, drainage excavation, downspout tie-ins & underground repair."
     }
   ],
 

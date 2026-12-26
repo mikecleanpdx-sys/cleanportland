@@ -277,6 +277,44 @@
           });
           break;
         }
+        case "remodel_painting": {
+          const matCost = Math.round(item.priceUsd * 0.28);
+          const labCost = item.priceUsd - matCost;
+          const hrs = Number(Math.max(4.0, item.priceUsd / 135).toFixed(1));
+          totalCrewHours += hrs;
+          materials.push({
+            category: "Remodeling & Painting",
+            item: `Primer, architectural paint/finishes, masking film, caulk & jobsite protection`,
+            qty: item.metricNote || "Custom scope",
+            costUsd: matCost
+          });
+          labor.push({
+            category: "Remodeling & Painting",
+            item: `Licensed General Contracting (CCB# 214731) surface prep, painting & remodel scope`,
+            hours: hrs,
+            costUsd: labCost
+          });
+          break;
+        }
+        case "excavation_sewer": {
+          const matCost = Math.round(item.priceUsd * 0.22);
+          const labCost = item.priceUsd - matCost;
+          const hrs = 3.0;
+          totalCrewHours += hrs;
+          materials.push({
+            category: "Excavation & Sewer",
+            item: `Camera scope locate markings, coupling/drainage fittings & site restoration allowance`,
+            qty: "Site assessment",
+            costUsd: matCost
+          });
+          labor.push({
+            category: "Excavation & Sewer",
+            item: `Sewer camera inspection, utility locate review & excavation/repair plan (CCB# 214731)`,
+            hours: hrs,
+            costUsd: labCost
+          });
+          break;
+        }
       }
     }
 
