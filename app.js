@@ -302,6 +302,58 @@
     );
   }
 
+  function estimateDirectJobCogs(items, dispatch) {
+    const p = state.property;
+    const crewHrRate = (CFG.MARGINS && CFG.MARGINS.DIRECT_CREW_COST_PER_TECH_HR_USD) || 36;
+    let directMaterialsUsd = 0;
+    let directCrewHours = 0;
+
+    for (const item of items) {
+      switch (item.id) {
+        case "gutter_cleaning":
+          directMaterialsUsd += Math.round(item.priceUsd * 0.10);
+          directCrewHours += 1.0 + (p.perimeterFt / 150) * (p.stories > 1 ? 1.15 : 1);
+          break;
+        case "roof_moss":
+          directMaterialsUsd += Math.round(item.priceUsd * 0.18);
+          directCrewHours += 1.5 + (p.roofSqFt / 1000) * (p.stories > 1 ? 1.15 : 1);
+          break;
+        case "window_cleaning":
+          directMaterialsUsd += Math.round(item.priceUsd * 0.09);
+          directCrewHours += 0.8 + p.windows * 0.065;
+          break;
+        case "pressure_washing":
+          directMaterialsUsd += Math.round(item.priceUsd * 0.12);
+          directCrewHours += 0.9 + p.drivewaySqFt / 540;
+          break;
+        case "holiday_lighting": {
+          const h = computeHolidayPrice();
+          // Commercial LEDs are amortized/reused or billed directly; ~26% direct material cost per season
+          directMaterialsUsd += Math.round(item.priceUsd * 0.26);
+          directCrewHours += 1.2 + h.feet / 85 + state.holiday.trees * 0.5 + (state.holiday.ridgeFt + state.holiday.walkwayFt) / 110;
+          break;
+        }
+        case "solar_wash":
+          directMaterialsUsd += Math.round(item.priceUsd * 0.10);
+          directCrewHours += 0.6 + p.solarPanels * 0.04;
+          break;
+      }
+    }
+
+    const directCrewLaborUsd = Math.round(directCrewHours * crewHrRate);
+    // Dispatch COGS always uses the highest Portland fuel benchmark + van wear + transit labor + round-trip tolls
+    const directDispatchUsd = dispatch ? dispatch.internalDispatchCostUsd : 0;
+    const totalDirectCogsUsd = Math.max(1, directMaterialsUsd + directCrewLaborUsd + directDispatchUsd);
+
+    return {
+      directMaterialsUsd,
+      directCrewLaborUsd,
+      directDispatchUsd,
+      directCrewHours: Number(directCrewHours.toFixed(1)),
+      totalDirectCogsUsd
+    };
+  }
+
   function computeQuote() {
     const tier = getStoryTier();
     const items = CFG.SERVICES.filter((svc) => state.selectedServices.has(svc.id)).map((svc) => {
@@ -333,19 +385,36 @@
       ? Math.min(reward.discountUsd, Math.max(0, beforeTonUsd - tonDiscountUsd))
       : 0;
 
-    const finalTotalUsd = Math.max(0, beforeTonUsd - tonDiscountUsd - loyaltyDiscountUsd);
+    const rawFinalTotalUsd = Math.max(0, beforeTonUsd - tonDiscountUsd - loyaltyDiscountUsd);
+
+    // Enforce >50% Gross Margin Floor (52% target) using direct COGS (incl. max fuel & tolls)
+    const cogs = estimateDirectJobCogs(items, dispatch);
+    const minMarginPct = (CFG.MARGINS && CFG.MARGINS.MIN_GROSS_MARGIN_PCT) || 52;
+    const enforceFloor = !CFG.MARGINS || CFG.MARGINS.ENFORCE_FLOOR_AUTOMATICALLY !== false;
+    const minProtectedPriceUsd = Math.ceil(cogs.totalDirectCogsUsd / (1 - minMarginPct / 100));
+
+    let finalTotalUsd = rawFinalTotalUsd;
+    let marginFloorAdjustmentUsd = 0;
+    if (enforceFloor && finalTotalUsd < minProtectedPriceUsd) {
+      marginFloorAdjustmentUsd = minProtectedPriceUsd - finalTotalUsd;
+      finalTotalUsd = minProtectedPriceUsd;
+    }
+
+    const grossProfitUsd = Math.max(0, finalTotalUsd - cogs.totalDirectCogsUsd);
+    const grossMarginPct = finalTotalUsd > 0 ? Number(((grossProfitUsd / finalTotalUsd) * 100).toFixed(1)) : 0;
     const depositUsd = Math.round(finalTotalUsd * (CFG.TON.DEPOSIT_PERCENT / 100));
 
     let dueNowUsd = 0;
     if (state.paymentMethod === "ton_deposit") dueNowUsd = depositUsd;
     else if (state.paymentMethod === "ton_full") dueNowUsd = finalTotalUsd;
 
-    // Preview TON amounts always reflect the 5% TON discount
+    // Preview TON amounts respect the same >50% margin floor
     const tonPreviewDiscount = Math.round(beforeTonUsd * (CFG.TON.TON_DISCOUNT_PERCENT / 100));
     const tonPreviewLoyalty = reward
       ? Math.min(reward.discountUsd, Math.max(0, beforeTonUsd - tonPreviewDiscount))
       : 0;
-    const tonPreviewTotalUsd = Math.max(0, beforeTonUsd - tonPreviewDiscount - tonPreviewLoyalty);
+    const rawTonPreviewUsd = Math.max(0, beforeTonUsd - tonPreviewDiscount - tonPreviewLoyalty);
+    const tonPreviewTotalUsd = enforceFloor ? Math.max(rawTonPreviewUsd, minProtectedPriceUsd) : rawTonPreviewUsd;
     const tonPreviewDepositUsd = Math.round(tonPreviewTotalUsd * (CFG.TON.DEPOSIT_PERCENT / 100));
 
     const totalTon = usdToTon(finalTotalUsd);
@@ -369,6 +438,11 @@
       tonDiscountUsd,
       loyaltyDiscountUsd,
       reward,
+      marginFloorAdjustmentUsd,
+      minProtectedPriceUsd,
+      cogs,
+      grossProfitUsd,
+      grossMarginPct,
       finalTotalUsd,
       depositUsd,
       dueNowUsd,
@@ -922,6 +996,15 @@
       `);
     }
 
+    if (q.marginFloorAdjustmentUsd > 0) {
+      rows.push(`
+        <div class="summary-row" style="font-size: 0.78rem; color: var(--ink-muted);">
+          <span>Maximum combined savings cap applied</span>
+          <span>+${formatUsd(q.marginFloorAdjustmentUsd)}</span>
+        </div>
+      `);
+    }
+
     $("summary-items").innerHTML = rows.join("");
 
     if (state.paymentMethod === "ton_deposit") {
@@ -965,6 +1048,7 @@
     }
 
     renderFullPlan();
+    renderMarginMonitor(q);
   }
 
   function renderRewardsAndBookings() {
@@ -1681,9 +1765,37 @@
     $("dossier-archive-count").textContent = String(REC.loadDossiers().length);
   }
 
+  function renderMarginMonitor(q) {
+    const revEl = $("ops-margin-rev");
+    if (!revEl) return;
+    const quote = q || computeQuote();
+    const minPct = (CFG.MARGINS && CFG.MARGINS.MIN_GROSS_MARGIN_PCT) || 52;
+    const bonusFuel = quote.dispatch ? quote.dispatch.fuelMarginSavedUsd : 0;
+
+    revEl.textContent = formatUsd(quote.finalTotalUsd);
+    $("ops-margin-cogs").textContent = formatUsd(quote.cogs.totalDirectCogsUsd);
+    $("ops-margin-profit").textContent = formatUsd(quote.grossProfitUsd);
+    $("ops-margin-pct").textContent = `${quote.grossMarginPct.toFixed(1)}%`;
+
+    const badge = $("ops-margin-badge");
+    if (quote.marginFloorAdjustmentUsd > 0) {
+      badge.textContent = `${quote.grossMarginPct.toFixed(1)}% · Floor Enforced ✓`;
+      badge.className = "buy-signal is-wait";
+    } else {
+      badge.textContent = `${quote.grossMarginPct.toFixed(1)}% · >50% Protected ✓`;
+      badge.className = "buy-signal is-seasonal_deal";
+    }
+
+    $("ops-margin-note").textContent =
+      `Direct COGS breakdown: Materials ${formatUsd(quote.cogs.directMaterialsUsd)} + Field Crew ${formatUsd(quote.cogs.directCrewLaborUsd)} (${quote.cogs.directCrewHours} hrs) + Dispatch/Max-Fuel/Tolls ${formatUsd(quote.cogs.directDispatchUsd)}. ` +
+      `Auto-floor locked at ≥ ${minPct}% gross margin (min protected quote ${formatUsd(quote.minProtectedPriceUsd)}).` +
+      (bonusFuel > 0 ? ` Filling up at ${quote.dispatch.cheapestFuel.name} adds +$${bonusFuel.toFixed(2)} bonus margin.` : "");
+  }
+
   // ---------- Automatic Inventory Watcher & Smart Buying Engine ----------
   function renderSupplyOps() {
     if (!INV) return;
+    renderMarginMonitor();
     const items = INV.loadInventory();
     const rules = INV.loadRules();
     const pos = INV.loadPOs();

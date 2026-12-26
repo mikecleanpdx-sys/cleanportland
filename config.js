@@ -118,6 +118,15 @@ window.CLEAN_PORTLAND_CONFIG = {
     ]
   },
 
+  MARGINS: {
+    // Hard gross margin floor: set to 52% to guarantee every quote stays strictly >50%
+    MIN_GROSS_MARGIN_PCT: 52,
+    // Loaded direct field crew cost per technician hour (wages + payroll tax + workers comp)
+    DIRECT_CREW_COST_PER_TECH_HR_USD: 36,
+    // Keep internal COGS & profit private on customer checkout; show full telemetry on Supply & Buy Ops tab
+    ENFORCE_FLOOR_AUTOMATICALLY: true
+  },
+
   TON: {
     // CleanPortland Tonkeeper receiving wallet address (TON W5)
     MERCHANT_WALLET: "UQC734J5Ib-Zne3dj6den0_pSblmGcWjnYV4dePC9fUJAPf0",
