@@ -473,6 +473,7 @@
   // ---------- Live TON Price ----------
   async function fetchLiveTonPrice() {
     const pillEl = $("live-ton-rate");
+    pillEl.textContent = `$${state.tonUsdRate.toFixed(2)} (Est.)`;
     try {
       const controller = new AbortController();
       const timeout = window.setTimeout(() => controller.abort(), 5000);
@@ -1205,7 +1206,11 @@
 
   async function loadWeatherForProperty(lat, lng) {
     if (!PLAN) return;
-    $("weather-source-tag").textContent = "Loading Portland forecast...";
+    if (!state.weather && typeof PLAN.buildFallbackWeather === "function") {
+      state.weather = PLAN.buildFallbackWeather();
+      $("weather-source-tag").textContent = "PNW Forecast (Syncing Live...)";
+      renderWeatherAndTimeline();
+    }
     const forecast = await PLAN.fetchPortlandWeather(lat, lng);
     state.weather = forecast;
     $("weather-source-tag").textContent = forecast.live ? "Live 7-Day Portland Forecast" : "Typical PNW Forecast (Est.)";
@@ -1610,7 +1615,7 @@
         <article class="inv-card">
           <div class="inv-head">
             <div>
-              <div class="inv-cat">${escapeHtml(it.category)} &middot; Target &le; <span class="mono">$${it.targetPrice.toFixed(2)}/${escapeHtml(it.unit.replace(/s$/, ""))}</span></div>
+              <div class="inv-cat">${escapeHtml(it.category)} &middot; Target &le; <span class="mono">$${it.targetPrice.toFixed(2)}/${escapeHtml(it.unit.replace(/es$/, "").replace(/s$/, ""))}</span></div>
               <div class="inv-title">${escapeHtml(it.name)}</div>
             </div>
             <span class="buy-signal is-${a.signal}">${escapeHtml(a.signalLabel)}</span>

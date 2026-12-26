@@ -399,6 +399,7 @@
   window.CleanPortlandPlanner = {
     PIN_TYPES,
     LIFE_CIRCUMSTANCES,
+    buildFallbackWeather,
     fetchPortlandWeather,
     buildDetailedBOM,
     buildProjectTimeline
