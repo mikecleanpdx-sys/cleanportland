@@ -164,33 +164,33 @@ window.CLEAN_PORTLAND_CONFIG = {
 
   // Dynamic unit pricing powered by exact property measurements
   PRICING_RATES: {
-    gutterPerLinearFt: 1.25,
-    gutterMinUsd: 155,
+    gutterPerLinearFt: 1.55,
+    gutterMinUsd: 185,
 
-    roofMossPerSqFt: 0.24,
-    roofMossMinUsd: 295,
+    roofMossPerSqFt: 0.30,
+    roofMossMinUsd: 345,
 
-    windowPerUnit: 9.5,
-    windowMinUsd: 145,
+    windowPerUnit: 11.5,
+    windowMinUsd: 175,
 
-    pressureWashPerSqFt: 0.36,
-    pressureWashMinUsd: 175,
+    pressureWashPerSqFt: 0.44,
+    pressureWashMinUsd: 210,
 
-    solarPerPanel: 12,
-    solarMinUsd: 120,
+    solarPerPanel: 14,
+    solarMinUsd: 145,
 
-    holidayLightPerLinearFt: 4.75,
-    holidayLightMinUsd: 290,
-    holidayTreeWrapEach: 95,
-    holidayBushWrapEach: 48,
-    holidayBushPerLinearFt: 9.5,
-    holidayRidgePerLinearFt: 2.25,
-    holidayWalkwayPerLinearFt: 1.85,
-    holidayStorageFee: 55,
+    holidayLightPerLinearFt: 6.25,
+    holidayLightMinUsd: 345,
+    holidayTreeWrapEach: 125,
+    holidayBushWrapEach: 58,
+    holidayBushPerLinearFt: 11.5,
+    holidayRidgePerLinearFt: 2.75,
+    holidayWalkwayPerLinearFt: 2.25,
+    holidayStorageFee: 65,
 
-    remodelPaintingPerSqFt: 1.65,
-    remodelPaintingMinUsd: 650,
-    excavationSewerBaseUsd: 495
+    remodelPaintingPerSqFt: 2.15,
+    remodelPaintingMinUsd: 795,
+    excavationSewerBaseUsd: 595
   },
 
   // Automatic custom package bundle discounts

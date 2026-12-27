@@ -76,7 +76,7 @@
     svHeading: 0,
     lifeCircumstances: new Set(),
     targetDeadline: "",
-    weather: null,
+    weather: PLAN && typeof PLAN.buildFallbackWeather === "function" ? PLAN.buildFallbackWeather() : null,
     routeRaw: null,
 
     timeWindowId: "morning",
@@ -339,39 +339,43 @@
     for (const item of items) {
       switch (item.id) {
         case "gutter_cleaning":
-          directMaterialsUsd += Math.round(item.priceUsd * 0.10);
-          directCrewHours += 1.0 + (p.perimeterFt / 150) * (p.stories > 1 ? 1.15 : 1);
+          // Heavy debris bags, downspout seals & haul-away disposal (wholesale direct cost)
+          directMaterialsUsd += Math.round(item.priceUsd * 0.06);
+          directCrewHours += 0.75 + (p.perimeterFt / 170) * (p.stories > 1 ? 1.15 : 1);
           break;
         case "roof_moss":
-          directMaterialsUsd += Math.round(item.priceUsd * 0.18);
-          directCrewHours += 1.5 + (p.roofSqFt / 1000) * (p.stories > 1 ? 1.15 : 1);
+          // Wholesale zinc / biodegradable soft-wash concentrate
+          directMaterialsUsd += Math.round(item.priceUsd * 0.11);
+          directCrewHours += 1.2 + (p.roofSqFt / 1200) * (p.stories > 1 ? 1.12 : 1);
           break;
         case "window_cleaning":
-          directMaterialsUsd += Math.round(item.priceUsd * 0.09);
-          directCrewHours += 0.8 + p.windows * 0.065;
+          // Deionized resin, pure-water surfactant & detailing cloths
+          directMaterialsUsd += Math.round(item.priceUsd * 0.05);
+          directCrewHours += 0.65 + p.windows * 0.052;
           break;
         case "pressure_washing":
-          directMaterialsUsd += Math.round(item.priceUsd * 0.12);
-          directCrewHours += 0.9 + p.drivewaySqFt / 540;
+          // Eco concrete pre-treatment & surface-cleaner fuel
+          directMaterialsUsd += Math.round(item.priceUsd * 0.07);
+          directCrewHours += 0.75 + p.drivewaySqFt / 620;
           break;
         case "holiday_lighting": {
           const h = computeHolidayPrice();
-          // Commercial LEDs are amortized/reused or billed directly; ~26% direct material cost per season
-          directMaterialsUsd += Math.round(item.priceUsd * 0.26);
-          directCrewHours += 1.2 + h.feet / 85 + state.holiday.trees * 0.5 + (state.holiday.bushes || 0) * 0.25 + (state.holiday.ridgeFt + state.holiday.walkwayFt) / 110;
+          // Amortized commercial C9 LEDs, SPT-1 bulk wire, clips, jumpers & timers (~14% wholesale seasonal cost)
+          directMaterialsUsd += Math.round(item.priceUsd * 0.14);
+          directCrewHours += 0.9 + h.feet / 95 + state.holiday.trees * 0.4 + (state.holiday.bushes || 0) * 0.2 + (state.holiday.ridgeFt + state.holiday.walkwayFt) / 130;
           break;
         }
         case "solar_wash":
-          directMaterialsUsd += Math.round(item.priceUsd * 0.10);
-          directCrewHours += 0.6 + p.solarPanels * 0.04;
+          directMaterialsUsd += Math.round(item.priceUsd * 0.06);
+          directCrewHours += 0.5 + p.solarPanels * 0.035;
           break;
         case "remodel_painting":
-          directMaterialsUsd += Math.round(item.priceUsd * 0.22);
-          directCrewHours += Math.max(3.0, item.priceUsd / 170);
+          directMaterialsUsd += Math.round(item.priceUsd * 0.16);
+          directCrewHours += Math.max(2.6, item.priceUsd / 215);
           break;
         case "excavation_sewer":
-          directMaterialsUsd += Math.round(item.priceUsd * 0.18);
-          directCrewHours += 2.5;
+          directMaterialsUsd += Math.round(item.priceUsd * 0.12);
+          directCrewHours += 2.2;
           break;
       }
     }
@@ -899,7 +903,7 @@
           <div class="product-unit-editor">
             <span class="product-unit-label">Scope</span>
             <select class="field-select" data-sewer-select="true" style="width: auto; padding: 4px 8px; font-size: 0.76rem;">
-              <option value="inspect" ${unitCfg.display === "inspect" ? "selected" : ""}>Camera Scope ($495)</option>
+              <option value="inspect" ${unitCfg.display === "inspect" ? "selected" : ""}>Camera Scope ($595)</option>
               <option value="spot" ${unitCfg.display === "spot" ? "selected" : ""}>Spot Repair ($1,450)</option>
               <option value="full" ${unitCfg.display === "full" ? "selected" : ""}>Main Line Est. ($3,850)</option>
             </select>
@@ -1545,12 +1549,20 @@
     if (!PLAN) return;
     if (!state.weather && typeof PLAN.buildFallbackWeather === "function") {
       state.weather = PLAN.buildFallbackWeather();
-      $("weather-source-tag").textContent = "PNW Forecast (Syncing Live...)";
+    }
+    if (state.weather && $("weather-source-tag")) {
+      $("weather-source-tag").textContent = state.weather.live
+        ? "Live 7-Day Portland Forecast"
+        : "PNW Forecast (Syncing Live...)";
       renderWeatherAndTimeline();
     }
     const forecast = await PLAN.fetchPortlandWeather(lat, lng);
     state.weather = forecast;
-    $("weather-source-tag").textContent = forecast.live ? "Live 7-Day Portland Forecast" : "Typical PNW Forecast (Est.)";
+    if ($("weather-source-tag")) {
+      $("weather-source-tag").textContent = forecast.live
+        ? "Live 7-Day Portland Forecast"
+        : "Typical PNW Forecast (Est.)";
+    }
     renderWeatherAndTimeline();
   }
 
@@ -2120,7 +2132,7 @@
     }
 
     $("ops-margin-note").textContent =
-      `Direct COGS breakdown: Materials ${formatUsd(quote.cogs.directMaterialsUsd)} + Field Crew ${formatUsd(quote.cogs.directCrewLaborUsd)} (${quote.cogs.directCrewHours} hrs) + Dispatch/Max-Fuel/Tolls ${formatUsd(quote.cogs.directDispatchUsd)}. ` +
+      `Direct COGS breakdown: Materials ${formatUsd(quote.cogs.directMaterialsUsd)} (incl. +50% / ${quote.cogs.materialsMultiplier}x safety buffer) + Field Crew ${formatUsd(quote.cogs.directCrewLaborUsd)} (${quote.cogs.directCrewHours} hrs) + Dispatch/Max-Fuel/Tolls ${formatUsd(quote.cogs.directDispatchUsd)}. ` +
       `Auto-floor locked at ≥ ${minPct}% gross margin (min protected quote ${formatUsd(quote.minProtectedPriceUsd)}).` +
       (bonusFuel > 0 ? ` Filling up at ${quote.dispatch.cheapestFuel.name} adds +$${bonusFuel.toFixed(2)} bonus margin.` : "");
   }

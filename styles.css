@@ -210,6 +210,24 @@ a:hover {
   flex-shrink: 0;
 }
 
+.header-site-link {
+  white-space: nowrap;
+  font-weight: 700;
+  color: var(--ink-evergreen);
+  text-decoration: none;
+}
+
+.header-site-link:hover {
+  border-color: var(--bg-evergreen);
+  background: var(--bg-evergreen-soft);
+}
+
+@media (max-width: 1080px) {
+  .header-site-link {
+    display: none;
+  }
+}
+
 .ton-connect-slot {
   min-height: 40px;
   display: flex;

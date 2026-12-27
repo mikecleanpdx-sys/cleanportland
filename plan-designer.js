@@ -396,14 +396,18 @@
     const idealDays = days.filter((d) => d.status === "ideal" || d.status === "light_rain");
 
     // Pick earliest weather-safe start day after lead time
-    const minStartIdx = Math.min(days.length - 1, Math.max(1, extraLeadDays));
-    let recommendedDay = days[minStartIdx] || null;
-    for (let i = minStartIdx; i < days.length; i++) {
-      const d = days[i];
-      if (d.status === "hold") continue;
-      if (needsDryRoof && d.status === "rain") continue;
-      recommendedDay = d;
-      break;
+    let recommendedDay = null;
+    if (days.length > 0) {
+      const minStartIdx = Math.min(days.length - 1, Math.max(1, extraLeadDays));
+      recommendedDay = days[minStartIdx] || days[0] || null;
+      for (let i = minStartIdx; i < days.length; i++) {
+        const d = days[i];
+        if (!d) continue;
+        if (d.status === "hold") continue;
+        if (needsDryRoof && d.status === "rain") continue;
+        recommendedDay = d;
+        break;
+      }
     }
 
     const weatherBufferDays = holdDays > 0 ? 2 : (needsDryRoof && wetDays >= 2 ? 1 : 0);
