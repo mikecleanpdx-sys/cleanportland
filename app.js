@@ -1435,6 +1435,9 @@
       (booking.notes ? `\nNotes: ${booking.notes}` : "");
 
     $("btn-receipt-sms").href = `sms:${CFG.BUSINESS.cellHref || CFG.BUSINESS.phoneHref}?&body=${encodeURIComponent(summaryText)}`;
+    if ($("btn-receipt-tg") && CFG.TELEGRAM && CFG.TELEGRAM.BOT_USERNAME) {
+      $("btn-receipt-tg").href = `https://t.me/${CFG.TELEGRAM.BOT_USERNAME}?start=${encodeURIComponent(booking.id)}`;
+    }
     $("btn-receipt-email").href = `mailto:${CFG.BUSINESS.email}?subject=${encodeURIComponent(`Clean Portland Package ${booking.id}`)}&body=${encodeURIComponent(summaryText)}`;
     $("btn-receipt-copy").dataset.summary = summaryText;
 

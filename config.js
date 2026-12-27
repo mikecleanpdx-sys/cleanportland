@@ -152,8 +152,10 @@ window.CLEAN_PORTLAND_CONFIG = {
   },
 
   TELEGRAM: {
-    SUPPORT_USERNAME: "",
-    BOT_USERNAME: ""
+    SUPPORT_USERNAME: "cleanportlanbot",
+    BOT_USERNAME: "cleanportlanbot",
+    BOT_URL: "https://t.me/cleanportlanbot",
+    MINI_APP_URL: "https://t.me/cleanportlanbot/app"
   },
 
   STORY_TIERS: [
