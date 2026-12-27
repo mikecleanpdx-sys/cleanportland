@@ -225,9 +225,10 @@
           const bulbs = holidayCalc.feet; // 12" commercial C9 socket spacing
           const clips = Math.ceil(holidayCalc.feet * 1.15);
           const miniStrands = holiday.trees * 6;
+          const bushNets = (holiday.bushes || 0);
           const matCost = Math.round(item.priceUsd * 0.44);
           const labCost = item.priceUsd - matCost;
-          const hrs = Number((1.5 + holidayCalc.feet / 65 + holiday.trees * 0.65 + (holiday.ridgeFt + holiday.walkwayFt) / 90).toFixed(1));
+          const hrs = Number((1.5 + holidayCalc.feet / 65 + holiday.trees * 0.65 + bushNets * 0.3 + (holiday.ridgeFt + holiday.walkwayFt) / 90).toFixed(1));
           totalCrewHours += hrs;
           materials.push({
             category: "Holiday Lights",
@@ -235,9 +236,10 @@
             qty: `${holidayCalc.feet} ft roofline`,
             costUsd: Math.round(matCost * 0.72)
           });
-          if (holiday.trees > 0 || holiday.ridgeFt > 0 || holiday.walkwayFt > 0 || holiday.includeStorage) {
+          if (holiday.trees > 0 || bushNets > 0 || holiday.ridgeFt > 0 || holiday.walkwayFt > 0 || holiday.includeStorage) {
             const extras = [];
-            if (holiday.trees > 0) extras.push(`${miniStrands} commercial 5mm LED tree strands (${holiday.trees} trees)`);
+            if (holiday.trees > 0) extras.push(`${miniStrands} commercial 5mm LED tree strands (${holiday.trees} tree${holiday.trees > 1 ? "s" : ""})`);
+            if (bushNets > 0) extras.push(`${bushNets} commercial LED net/shrub wrap${bushNets > 1 ? "s" : ""} (bushes/hedges)`);
             if (holiday.ridgeFt > 0) extras.push(`${holiday.ridgeFt} ft ridge/peak clips & bulbs`);
             if (holiday.walkwayFt > 0) extras.push(`${Math.ceil(holiday.walkwayFt / 2)} C9 walkway stakes`);
             if (holiday.includeStorage) extras.push("labeled climate-controlled storage tote");
@@ -318,6 +320,19 @@
       }
     }
 
+    const matMult =
+      (window.CLEAN_PORTLAND_CONFIG &&
+        window.CLEAN_PORTLAND_CONFIG.MARGINS &&
+        window.CLEAN_PORTLAND_CONFIG.MARGINS.MATERIALS_BUFFER_MULTIPLIER) ||
+      1.5;
+
+    // Apply +50% materials safety buffer (1.5x) across every job material line
+    materials.forEach((m) => {
+      m.baseCostUsd = m.costUsd;
+      m.costUsd = Math.round(m.costUsd * matMult);
+      m.qty = `${m.qty} (+50% buffer)`;
+    });
+
     if (pinCount > 0) {
       labor.push({
         category: "Collaborative Design",
@@ -381,14 +396,18 @@
     const idealDays = days.filter((d) => d.status === "ideal" || d.status === "light_rain");
 
     // Pick earliest weather-safe start day after lead time
-    const minStartIdx = Math.min(days.length - 1, Math.max(1, extraLeadDays));
-    let recommendedDay = days[minStartIdx] || null;
-    for (let i = minStartIdx; i < days.length; i++) {
-      const d = days[i];
-      if (d.status === "hold") continue;
-      if (needsDryRoof && d.status === "rain") continue;
-      recommendedDay = d;
-      break;
+    let recommendedDay = null;
+    if (days.length > 0) {
+      const minStartIdx = Math.min(days.length - 1, Math.max(1, extraLeadDays));
+      recommendedDay = days[minStartIdx] || days[0] || null;
+      for (let i = minStartIdx; i < days.length; i++) {
+        const d = days[i];
+        if (!d) continue;
+        if (d.status === "hold") continue;
+        if (needsDryRoof && d.status === "rain") continue;
+        recommendedDay = d;
+        break;
+      }
     }
 
     const weatherBufferDays = holdDays > 0 ? 2 : (needsDryRoof && wetDays >= 2 ? 1 : 0);

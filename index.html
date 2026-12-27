@@ -56,6 +56,7 @@
       </nav>
 
       <div class="header-actions">
+        <a class="tool-btn header-site-link" href="https://www.cleanportland.com" target="_blank" rel="noopener noreferrer">CleanPortland.com &nearr;</a>
         <div id="ton-connect-btn" class="ton-connect-slot" aria-label="Connect Tonkeeper wallet"></div>
       </div>
     </div>
@@ -76,6 +77,7 @@
             <span class="meta-item"><span class="meta-star" aria-hidden="true">&#9733;</span> 4.9 / 5 (94 Reviews)</span>
             <span class="meta-item">Bundle up to 15% Off</span>
             <span class="meta-item"><a href="tel:+15033601454">(503) 360-1454</a></span>
+            <span class="meta-item"><a href="https://www.cleanportland.com" target="_blank" rel="noopener noreferrer">CleanPortland.com &nearr;</a></span>
           </div>
 
           <div id="live-rate-pill" class="rate-pill" aria-live="polite">
@@ -139,6 +141,9 @@
                   <a id="link-street-view" class="tool-btn" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer">
                     Street View &nearr;
                   </a>
+                  <button id="btn-open-streetview-ruler" class="tool-btn" type="button">
+                    Measure Street View / Trees &rarr;
+                  </button>
                 </div>
               </div>
             </div>
@@ -292,8 +297,21 @@
             </div>
 
             <div id="bundle-bar" class="bundle-bar">
-              <span id="bundle-bar-text">Bundle 2+ services to unlock 8%–15% automatic package savings.</span>
-              <span id="bundle-bar-pill" class="bundle-pill">1 Service</span>
+              <div style="display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 10px;">
+                <span id="bundle-bar-text">Bundle 2+ services to unlock 8%–15% automatic package savings.</span>
+                <span id="bundle-bar-pill" class="bundle-pill">1 Service</span>
+              </div>
+              <div class="bundle-progress-wrap">
+                <div class="bundle-progress-track">
+                  <div id="bundle-progress-fill" class="bundle-progress-fill" style="width: 33%;"></div>
+                </div>
+                <div id="bundle-milestones" class="bundle-milestones">
+                  <span data-tier="1">1 Service</span>
+                  <span data-tier="2">2 &middot; 8% Off</span>
+                  <span data-tier="3">3 &middot; 12% Off</span>
+                  <span data-tier="4">4+ &middot; 15% Off</span>
+                </div>
+              </div>
             </div>
 
             <div id="service-list" class="service-list"></div>
@@ -314,7 +332,7 @@
               <p class="field-label" style="margin: 0 0 8px;">2. Commercial LED Bulb Style &amp; Color</p>
               <div id="holiday-style-list" class="bulb-grid"></div>
 
-              <p class="field-label" style="margin: 0 0 8px;">3. Trees, Ridges &amp; Walkway Add-Ons</p>
+              <p class="field-label" style="margin: 0 0 8px;">3. Trees, Bushes / Hedges, Ridges &amp; Walkway Add-Ons</p>
               <div class="holiday-addons">
                 <div class="metric-tile">
                   <span class="metric-label">Tree Wraps</span>
@@ -325,7 +343,19 @@
                       <button class="step-btn" type="button" data-hol="trees" data-delta="1">+</button>
                     </div>
                   </div>
-                  <span class="metric-sub">$95 / tree</span>
+                  <span class="metric-sub">$125 / tree (or measured)</span>
+                </div>
+
+                <div class="metric-tile">
+                  <span class="metric-label">Bushes / Hedges</span>
+                  <div class="stepper-row">
+                    <span id="val-hol-bushes" class="metric-value">0</span>
+                    <div class="stepper-controls">
+                      <button class="step-btn" type="button" data-hol="bushes" data-delta="-1">&minus;</button>
+                      <button class="step-btn" type="button" data-hol="bushes" data-delta="1">+</button>
+                    </div>
+                  </div>
+                  <span class="metric-sub">$58 / bush net wrap</span>
                 </div>
 
                 <div class="metric-tile">
@@ -337,7 +367,7 @@
                       <button class="step-btn" type="button" data-hol="ridgeFt" data-delta="15">+</button>
                     </div>
                   </div>
-                  <span class="metric-sub">$2.25 / ft</span>
+                  <span class="metric-sub">$2.75 / ft</span>
                 </div>
 
                 <div class="metric-tile">
@@ -349,13 +379,13 @@
                       <button class="step-btn" type="button" data-hol="walkwayFt" data-delta="15">+</button>
                     </div>
                   </div>
-                  <span class="metric-sub">$1.85 / ft</span>
+                  <span class="metric-sub">$2.25 / ft</span>
                 </div>
               </div>
 
               <label class="plan-toggle-row" for="holiday-storage-toggle" style="background: #ffffff; border: 1px solid var(--border-light);">
                 <div>
-                  <div class="plan-toggle-title">Include Off-Season Climate Storage (+$55)</div>
+                  <div class="plan-toggle-title">Include Off-Season Climate Storage (+$65)</div>
                   <div class="plan-toggle-sub">Custom-cut LEDs, clips, timers, installation &amp; January takedown are already included.</div>
                 </div>
                 <input id="holiday-storage-toggle" class="switch-input" type="checkbox" checked />
@@ -419,9 +449,21 @@
           </section>
         </div>
 
-        <!-- Sticky Summary & Checkout -->
-        <aside class="checkout-card" aria-label="Quote summary and Tonkeeper checkout">
-          <h2 class="checkout-title">Measured Package Quote</h2>
+        <!-- Sticky Visual Preview, Package Bag & Checkout -->
+        <aside id="checkout-aside" class="checkout-card" aria-label="Live property preview, quote summary and Tonkeeper checkout">
+          <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 10px;">
+            <h2 class="checkout-title" style="margin: 0;">Your Custom Package</h2>
+            <span id="bag-items-count" class="scan-source-tag">2 items</span>
+          </div>
+
+          <!-- Live Interactive Architectural Preview (updates with stories, services & holiday lights) -->
+          <div class="visual-stage-card">
+            <div id="visual-house-stage"></div>
+            <div class="visual-stage-bar">
+              <span id="visual-stage-caption">Live preview of your 2-Story property</span>
+              <span id="visual-stage-mode" class="mono" style="color: var(--ink-ton); font-weight: 700;">Twilight Preview</span>
+            </div>
+          </div>
 
           <div id="wallet-connected-bar" class="wallet-connected-bar" hidden>
             <span class="wallet-connected-label">Tonkeeper Connected</span>
@@ -488,7 +530,7 @@
           </button>
 
           <p class="checkout-footnote">
-            On-site crew confirms exact final roofline &amp; window counts before starting. Call <a href="tel:+15033601454">(503) 360-1454</a>.
+            On-site crew confirms exact final roofline &amp; window counts before starting. Call <a href="tel:+15033601454">(503) 360-1454</a> or visit <a href="https://www.cleanportland.com" target="_blank" rel="noopener noreferrer">CleanPortland.com</a>.
           </p>
         </aside>
       </div>
@@ -502,36 +544,66 @@
           <section class="section-card">
             <div class="section-header">
               <div>
-                <div class="section-step">Collaborative Design</div>
-                <h2 class="section-title">Snap property photos &amp; mark design spots</h2>
+                <div class="section-step">Street View &amp; Photo Studio</div>
+                <h2 class="section-title">Measure Street View, trees &amp; bushes — or mark design pins</h2>
               </div>
-              <span class="section-hint">Tap photo to drop pins</span>
+              <span id="canvas-mode-hint" class="section-hint">Tap photo to drop pins or measure</span>
             </div>
 
             <div class="photo-upload-row">
               <label class="photo-file-label" for="input-property-photo">
-                &#128247; Snap / Upload Property Photo
+                &#128247; Upload Street View / Snap Photo
                 <input id="input-property-photo" type="file" accept="image/*" capture="environment" multiple hidden />
               </label>
               <button id="btn-load-sample-photo" class="btn-secondary" type="button">Load Sample Home</button>
-              <button id="btn-clear-photo-pins" class="btn-secondary" type="button">Clear Pins</button>
+              <button id="btn-load-live-sv" class="btn-secondary" type="button" hidden>Load Live Street View</button>
+              <button id="btn-clear-photo-pins" class="btn-secondary" type="button">Clear Current</button>
+            </div>
+
+            <div class="canvas-mode-bar">
+              <div class="mode-switch" role="tablist" aria-label="Photo canvas mode">
+                <button id="btn-mode-pins" class="mode-switch-btn is-active" type="button" data-canvas-mode="pins">Design Pins</button>
+                <button id="btn-mode-ruler" class="mode-switch-btn" type="button" data-canvas-mode="ruler">Street View &amp; Tree/Bush Ruler</button>
+              </div>
+              <div id="sv-rotate-group" class="map-toolbar-group" hidden>
+                <button id="btn-sv-rot-left" class="tool-btn" type="button">&larr; 45&deg;</button>
+                <button id="btn-sv-rot-right" class="tool-btn" type="button">45&deg; &rarr;</button>
+              </div>
             </div>
 
             <div id="photo-thumbs" class="photo-thumbs" hidden></div>
 
-            <p class="field-label" style="margin: 0 0 6px;">Choose marker type, then click anywhere on your photo:</p>
-            <div id="pin-palette" class="pin-palette"></div>
+            <div id="pins-controls-wrap">
+              <p class="field-label" style="margin: 0 0 6px;">Choose marker type, then click anywhere on your photo:</p>
+              <div id="pin-palette" class="pin-palette"></div>
+            </div>
+
+            <div id="ruler-controls-wrap" class="ruler-controls" hidden>
+              <div class="ruler-row">
+                <label class="field-label" for="select-cal-preset" style="margin: 0;">Scale Reference:</label>
+                <select id="select-cal-preset" class="field-select" style="width: auto; padding: 6px 10px; font-size: 0.8rem;"></select>
+                <input id="input-cal-custom-ft" class="field-input mono" type="number" min="1" max="100" step="0.5" value="8" style="width: 78px; padding: 6px 8px; font-size: 0.8rem;" hidden />
+                <span id="ruler-cal-badge" class="scan-source-tag">Step 1: Tap 2 ends of reference object</span>
+              </div>
+              <div id="ruler-tool-palette" class="pin-palette" style="margin-bottom: 0;"></div>
+              <div class="ruler-row" style="justify-content: space-between;">
+                <span id="ruler-live-hint" class="section-hint">Upload a Google Street View screenshot or yard photo, set scale with 2 taps (e.g. a 6 ft fence or 6.7 ft door), then tap bottom-to-top of any tree or across any bush!</span>
+                <button id="btn-apply-measured-to-quote" class="tool-btn is-active" type="button" hidden>Apply Measured Trees &amp; Bushes to Quote</button>
+              </div>
+            </div>
 
             <div id="photo-canvas-wrap" class="photo-canvas-wrap">
               <div id="photo-empty-prompt" class="photo-empty-prompt">
-                <strong>Snap a photo of your roofline, windows, trees, or driveway</strong>
-                <p style="margin: 8px 0 0; opacity: 0.85;">Tap directly on the photo to mark where you want holiday lights, moss treatment, or special care — our crew reviews every pin with you.</p>
+                <strong>Upload a Street View screenshot or snap your yard, trees &amp; bushes</strong>
+                <p style="margin: 8px 0 0; opacity: 0.85;">Measure exact tree heights, bush/hedge widths, gables, and fences in feet — or tap to drop collaborative design pins.</p>
               </div>
-              <img id="photo-canvas-img" class="photo-canvas-img" src="" alt="Customer property design canvas" hidden />
+              <img id="photo-canvas-img" class="photo-canvas-img" src="" alt="Customer property design and measurement canvas" hidden />
+              <svg id="photo-ruler-svg" class="photo-ruler-svg" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
               <div id="photo-pins-layer"></div>
             </div>
 
             <div id="pin-notes-list" class="pin-notes-list"></div>
+            <div id="measure-results-list" class="measure-list" hidden></div>
           </section>
 
           <!-- Weather & Life-Circumstances Timeline -->
@@ -916,11 +988,24 @@
     </div>
   </div>
 
+  <!-- Mobile Floating Package Bag Bar -->
+  <div id="mobile-bag-bar" class="mobile-bag-bar" aria-label="Mobile package summary">
+    <div>
+      <div id="mobile-bag-total" class="mobile-bag-total">$0</div>
+      <div id="mobile-bag-sub" class="mobile-bag-sub">0.00 TON &middot; 2 items</div>
+    </div>
+    <button id="btn-mobile-bag-jump" class="btn-primary is-ton" type="button" style="width: auto; padding: 10px 16px; font-size: 0.86rem;">
+      Review &amp; Book &rarr;
+    </button>
+  </div>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="config.js"></script>
   <script src="property-measure.js"></script>
   <script src="property-records.js"></script>
+  <script src="streetview-ruler.js"></script>
+  <script src="property-visualizer.js"></script>
   <script src="dispatch-routing.js"></script>
   <script src="plan-designer.js"></script>
   <script src="inventory-buyer.js"></script>

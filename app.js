@@ -4,6 +4,8 @@
   const CFG = window.CLEAN_PORTLAND_CONFIG;
   const PM = window.CleanPortlandMeasure;
   const REC = window.CleanPortlandRecords;
+  const RULER = window.CleanPortlandStreetRuler;
+  const VIS = window.CleanPortlandVisualizer;
   const DISP = window.CleanPortlandDispatch;
   const PLAN = window.CleanPortlandPlanner;
   const INV = window.CleanPortlandInventory;
@@ -30,6 +32,8 @@
       windows: defaultPreset.windows,
       drivewaySqFt: defaultPreset.drivewaySqFt,
       solarPanels: defaultPreset.solarPanels,
+      remodelSqFt: Math.max(400, Math.round(defaultPreset.footprintSqFt * 0.45)),
+      sewerScope: "inspect", // inspect | spot | full
       source: defaultPreset.source,
       polygon: defaultPreset.polygon,
       tracedFt: 0,
@@ -43,11 +47,12 @@
       zoneId: "front",
       styleId: "warm_white_c9",
       trees: 1,
+      bushes: 0,
       ridgeFt: 0,
       walkwayFt: 0,
       includeStorage: true
     },
-    // Photo Design Studio & Weather / Life Timeline state
+    // Photo Design Studio, Street View Ruler & Weather / Life Timeline state
     photos: [
       {
         id: "sample_front",
@@ -56,14 +61,22 @@
         pins: [
           { id: "p1", xPct: 48, yPct: 34, typeId: "holiday_lights", note: "Warm White C9s along main gable & porch fascia" },
           { id: "p2", xPct: 35, yPct: 50, typeId: "gutter_issue", note: "Check front corner downspout flow" }
-        ]
+        ],
+        calibration: null, // { p1, p2, refFeet, pxPerFoot }
+        measurements: []   // [{ id, toolId, p1, p2, feet, estimate }]
       }
     ],
     activePhotoId: "sample_front",
     activePinTypeId: "holiday_lights",
+    canvasMode: "pins", // pins | ruler
+    rulerToolId: "calibrate",
+    calPresetId: "fence_6",
+    calCustomFt: 8,
+    pendingPoint: null,
+    svHeading: 0,
     lifeCircumstances: new Set(),
     targetDeadline: "",
-    weather: null,
+    weather: PLAN && typeof PLAN.buildFallbackWeather === "function" ? PLAN.buildFallbackWeather() : null,
     routeRaw: null,
 
     timeWindowId: "morning",
@@ -226,6 +239,7 @@
     const perFt = R.holidayLightPerLinearFt + style.addPerFt;
     const baseRoofline = Math.max(R.holidayLightMinUsd, Math.round(feet * perFt * tier.multiplier));
     const treeCost = state.holiday.trees * R.holidayTreeWrapEach;
+    const bushCost = (state.holiday.bushes || 0) * (R.holidayBushWrapEach || 48);
     const ridgeCost = Math.round(state.holiday.ridgeFt * R.holidayRidgePerLinearFt);
     const walkwayCost = Math.round(state.holiday.walkwayFt * R.holidayWalkwayPerLinearFt);
     const storageCost = state.holiday.includeStorage ? R.holidayStorageFee : 0;
@@ -233,8 +247,8 @@
     return {
       feet,
       style,
-      totalUsd: baseRoofline + treeCost + ridgeCost + walkwayCost + storageCost,
-      summary: `${feet} ft ${style.label}${state.holiday.trees ? ` + ${state.holiday.trees} tree${state.holiday.trees > 1 ? "s" : ""}` : ""}${state.holiday.ridgeFt ? ` + ${state.holiday.ridgeFt} ft ridges` : ""}`
+      totalUsd: baseRoofline + treeCost + bushCost + ridgeCost + walkwayCost + storageCost,
+      summary: `${feet} ft ${style.label}${state.holiday.trees ? ` + ${state.holiday.trees} tree${state.holiday.trees > 1 ? "s" : ""}` : ""}${state.holiday.bushes ? ` + ${state.holiday.bushes} bush${state.holiday.bushes > 1 ? "es" : ""}` : ""}${state.holiday.ridgeFt ? ` + ${state.holiday.ridgeFt} ft ridges` : ""}`
     };
   }
 
@@ -269,13 +283,18 @@
         return { priceUsd, metricNote: `${p.solarPanels} panels` };
       }
       case "remodel_painting": {
-        const scopeSqFt = Math.max(400, Math.round(p.footprintSqFt * 0.45));
+        const scopeSqFt = p.remodelSqFt || Math.max(400, Math.round(p.footprintSqFt * 0.45));
         const priceUsd = Math.max(R.remodelPaintingMinUsd || 650, Math.round(scopeSqFt * (R.remodelPaintingPerSqFt || 1.65)));
-        return { priceUsd, metricNote: `~${scopeSqFt.toLocaleString()} sq ft est.` };
+        return { priceUsd, metricNote: `${scopeSqFt.toLocaleString()} sq ft scope` };
       }
       case "excavation_sewer": {
-        const priceUsd = R.excavationSewerBaseUsd || 495;
-        return { priceUsd, metricNote: "Scope + dispatch" };
+        const tierMap = {
+          inspect: { usd: R.excavationSewerBaseUsd || 495, label: "Camera Scope + Locate" },
+          spot: { usd: 1450, label: "Spot Repair + Drain" },
+          full: { usd: 3850, label: "Main Line Excavation Est." }
+        };
+        const chosen = tierMap[p.sewerScope] || tierMap.inspect;
+        return { priceUsd: chosen.usd, metricNote: chosen.label };
       }
       default:
         return { priceUsd: 175, metricNote: "" };
@@ -320,50 +339,62 @@
     for (const item of items) {
       switch (item.id) {
         case "gutter_cleaning":
-          directMaterialsUsd += Math.round(item.priceUsd * 0.10);
-          directCrewHours += 1.0 + (p.perimeterFt / 150) * (p.stories > 1 ? 1.15 : 1);
+          // Heavy debris bags, downspout seals & haul-away disposal (wholesale direct cost)
+          directMaterialsUsd += Math.round(item.priceUsd * 0.06);
+          directCrewHours += 0.75 + (p.perimeterFt / 170) * (p.stories > 1 ? 1.15 : 1);
           break;
         case "roof_moss":
-          directMaterialsUsd += Math.round(item.priceUsd * 0.18);
-          directCrewHours += 1.5 + (p.roofSqFt / 1000) * (p.stories > 1 ? 1.15 : 1);
+          // Wholesale zinc / biodegradable soft-wash concentrate
+          directMaterialsUsd += Math.round(item.priceUsd * 0.11);
+          directCrewHours += 1.2 + (p.roofSqFt / 1200) * (p.stories > 1 ? 1.12 : 1);
           break;
         case "window_cleaning":
-          directMaterialsUsd += Math.round(item.priceUsd * 0.09);
-          directCrewHours += 0.8 + p.windows * 0.065;
+          // Deionized resin, pure-water surfactant & detailing cloths
+          directMaterialsUsd += Math.round(item.priceUsd * 0.05);
+          directCrewHours += 0.65 + p.windows * 0.052;
           break;
         case "pressure_washing":
-          directMaterialsUsd += Math.round(item.priceUsd * 0.12);
-          directCrewHours += 0.9 + p.drivewaySqFt / 540;
+          // Eco concrete pre-treatment & surface-cleaner fuel
+          directMaterialsUsd += Math.round(item.priceUsd * 0.07);
+          directCrewHours += 0.75 + p.drivewaySqFt / 620;
           break;
         case "holiday_lighting": {
           const h = computeHolidayPrice();
-          // Commercial LEDs are amortized/reused or billed directly; ~26% direct material cost per season
-          directMaterialsUsd += Math.round(item.priceUsd * 0.26);
-          directCrewHours += 1.2 + h.feet / 85 + state.holiday.trees * 0.5 + (state.holiday.ridgeFt + state.holiday.walkwayFt) / 110;
+          // Amortized commercial C9 LEDs, SPT-1 bulk wire, clips, jumpers & timers (~14% wholesale seasonal cost)
+          directMaterialsUsd += Math.round(item.priceUsd * 0.14);
+          directCrewHours += 0.9 + h.feet / 95 + state.holiday.trees * 0.4 + (state.holiday.bushes || 0) * 0.2 + (state.holiday.ridgeFt + state.holiday.walkwayFt) / 130;
           break;
         }
         case "solar_wash":
-          directMaterialsUsd += Math.round(item.priceUsd * 0.10);
-          directCrewHours += 0.6 + p.solarPanels * 0.04;
+          directMaterialsUsd += Math.round(item.priceUsd * 0.06);
+          directCrewHours += 0.5 + p.solarPanels * 0.035;
           break;
         case "remodel_painting":
-          directMaterialsUsd += Math.round(item.priceUsd * 0.22);
-          directCrewHours += Math.max(3.0, item.priceUsd / 170);
+          directMaterialsUsd += Math.round(item.priceUsd * 0.16);
+          directCrewHours += Math.max(2.6, item.priceUsd / 215);
           break;
         case "excavation_sewer":
-          directMaterialsUsd += Math.round(item.priceUsd * 0.18);
-          directCrewHours += 2.5;
+          directMaterialsUsd += Math.round(item.priceUsd * 0.12);
+          directCrewHours += 2.2;
           break;
       }
     }
 
+    const matMult = (CFG.MARGINS && CFG.MARGINS.MATERIALS_BUFFER_MULTIPLIER) || 1.5;
+    const baseDirectMaterialsUsd = directMaterialsUsd;
+    const bufferedMaterialsUsd = Math.round(baseDirectMaterialsUsd * matMult);
+    const extraMaterialBufferUsd = Math.max(0, bufferedMaterialsUsd - baseDirectMaterialsUsd);
+
     const directCrewLaborUsd = Math.round(directCrewHours * crewHrRate);
     // Dispatch COGS always uses the highest Portland fuel benchmark + van wear + transit labor + round-trip tolls
     const directDispatchUsd = dispatch ? dispatch.internalDispatchCostUsd : 0;
-    const totalDirectCogsUsd = Math.max(1, directMaterialsUsd + directCrewLaborUsd + directDispatchUsd);
+    const totalDirectCogsUsd = Math.max(1, bufferedMaterialsUsd + directCrewLaborUsd + directDispatchUsd);
 
     return {
-      directMaterialsUsd,
+      baseDirectMaterialsUsd,
+      directMaterialsUsd: bufferedMaterialsUsd,
+      extraMaterialBufferUsd,
+      materialsMultiplier: matMult,
       directCrewLaborUsd,
       directDispatchUsd,
       directCrewHours: Number(directCrewHours.toFixed(1)),
@@ -378,7 +409,13 @@
       return { ...svc, priceUsd: calc.priceUsd, metricNote: calc.metricNote };
     });
 
-    const subtotalUsd = items.reduce((sum, item) => sum + item.priceUsd, 0);
+    const dispatch = getDispatchEconomics();
+    const cogs = estimateDirectJobCogs(items, dispatch);
+
+    const baseServicesSubtotalUsd = items.reduce((sum, item) => sum + item.priceUsd, 0);
+    // Include +50% extra materials buffer cleanly in every job quote
+    const materialBufferFeeUsd = cogs.extraMaterialBufferUsd;
+    const subtotalUsd = baseServicesSubtotalUsd + materialBufferFeeUsd;
 
     // Multi-service bundle tier
     const bundleTier = CFG.BUNDLE_TIERS.find((b) => items.length >= b.minServices) || null;
@@ -388,7 +425,6 @@
     const seasonalDiscountUsd = state.seasonalPlan ? Math.round(afterBundleUsd * 0.10) : 0;
     const afterSeasonalUsd = Math.max(0, afterBundleUsd - seasonalDiscountUsd);
 
-    const dispatch = getDispatchEconomics();
     const travelFeeUsd = dispatch ? dispatch.customerTravelFeeUsd : 0;
     const beforeTonUsd = afterSeasonalUsd + travelFeeUsd;
 
@@ -404,8 +440,7 @@
 
     const rawFinalTotalUsd = Math.max(0, beforeTonUsd - tonDiscountUsd - loyaltyDiscountUsd);
 
-    // Enforce >50% Gross Margin Floor (52% target) using direct COGS (incl. max fuel & tolls)
-    const cogs = estimateDirectJobCogs(items, dispatch);
+    // Enforce >50% Gross Margin Floor (52% target) using direct COGS (incl. 1.5x materials, max fuel & tolls)
     const minMarginPct = (CFG.MARGINS && CFG.MARGINS.MIN_GROSS_MARGIN_PCT) || 52;
     const enforceFloor = !CFG.MARGINS || CFG.MARGINS.ENFORCE_FLOOR_AUTOMATICALLY !== false;
     const minProtectedPriceUsd = Math.ceil(cogs.totalDirectCogsUsd / (1 - minMarginPct / 100));
@@ -446,6 +481,8 @@
     return {
       tier,
       items,
+      baseServicesSubtotalUsd,
+      materialBufferFeeUsd,
       subtotalUsd,
       bundleTier,
       bundleDiscountUsd,
@@ -772,47 +809,136 @@
     });
   }
 
+  function getServiceInlineUnitConfig(svcId) {
+    const p = state.property;
+    switch (svcId) {
+      case "gutter_cleaning":
+        return { kind: "stepper", propKey: "perimeterFt", delta: 10, min: 60, max: 900, label: "Roofline", display: `${p.perimeterFt} linear ft` };
+      case "roof_moss":
+        return { kind: "stepper", propKey: "roofSqFt", delta: 100, min: 600, max: 12000, label: "Roof Area", display: `${p.roofSqFt.toLocaleString()} sq ft` };
+      case "window_cleaning":
+        return { kind: "stepper", propKey: "windows", delta: 2, min: 4, max: 120, label: "Windows", display: `${p.windows} panes` };
+      case "pressure_washing":
+        return { kind: "stepper", propKey: "drivewaySqFt", delta: 50, min: 150, max: 8000, label: "Concrete", display: `${p.drivewaySqFt.toLocaleString()} sq ft` };
+      case "solar_wash":
+        return { kind: "stepper", propKey: "solarPanels", delta: 2, min: 4, max: 80, label: "Solar Array", display: `${p.solarPanels} panels` };
+      case "remodel_painting":
+        return { kind: "stepper", propKey: "remodelSqFt", delta: 100, min: 300, max: 6000, label: "Project Area", display: `${(p.remodelSqFt || 870).toLocaleString()} sq ft` };
+      case "holiday_lighting": {
+        const h = computeHolidayPrice();
+        return { kind: "holiday_jump", label: "Display", display: `${h.feet} ft · ${state.holiday.trees}t / ${state.holiday.bushes || 0}b` };
+      }
+      case "excavation_sewer":
+        return { kind: "sewer_tier", label: "Scope", display: p.sewerScope || "inspect" };
+      default:
+        return null;
+    }
+  }
+
+  function getServiceMerchTag(svcId) {
+    const tags = {
+      gutter_cleaning: { text: "Most Popular", isTon: false },
+      holiday_lighting: { text: "Seasonal Favorite", isTon: true },
+      roof_moss: { text: "PNW Essential", isTon: false },
+      window_cleaning: { text: "Pure-Water Shine", isTon: true },
+      pressure_washing: { text: "Instant Curb Appeal", isTon: false },
+      solar_wash: { text: "Peak Output", isTon: true },
+      remodel_painting: { text: "CCB# 214731", isTon: false },
+      excavation_sewer: { text: "Licensed Utility", isTon: false }
+    };
+    return tags[svcId] || { text: "Custom Unit", isTon: false };
+  }
+
   function renderServices() {
     const count = state.selectedServices.size;
     const bundle = CFG.BUNDLE_TIERS.find((b) => count >= b.minServices);
     if (bundle) {
-      $("bundle-bar-text").innerHTML = `<strong>${escapeHtml(bundle.label)}</strong> applied automatically to your custom package.`;
+      $("bundle-bar-text").innerHTML = `<strong>${escapeHtml(bundle.label)}</strong> unlocked for your custom property package!`;
       $("bundle-bar-pill").textContent = `${count} Services · -${bundle.discountPercent}%`;
     } else {
       $("bundle-bar-text").textContent = "Add 1 more service to unlock 8% Bundle Savings (up to 15% for 4+ services).";
       $("bundle-bar-pill").textContent = `${count} Service`;
     }
 
+    // Animated e-commerce savings progress bar
+    const pct = Math.min(100, Math.round((Math.min(4, count) / 4) * 100));
+    if ($("bundle-progress-fill")) $("bundle-progress-fill").style.width = `${pct}%`;
+    document.querySelectorAll("#bundle-milestones [data-tier]").forEach((el) => {
+      el.classList.toggle("is-hit", count >= Number(el.dataset.tier));
+    });
+
     $("service-list").innerHTML = CFG.SERVICES.map((svc) => {
       const selected = state.selectedServices.has(svc.id);
       const calc = computeServicePrice(svc.id);
       const priceTon = usdToTon(calc.priceUsd);
-      return `
-        <button
-          id="svc-${svc.id}"
-          class="service-option ${selected ? "is-selected" : ""}"
-          type="button"
-          data-service-id="${svc.id}"
-          aria-pressed="${selected}"
-        >
-          <div>
-            <div class="service-top">
-              <span class="service-name">${escapeHtml(svc.name)}</span>
-              <span class="service-check" aria-hidden="true">${selected ? "&#10003;" : ""}</span>
+      const tag = getServiceMerchTag(svc.id);
+      const unitCfg = getServiceInlineUnitConfig(svc.id);
+
+      let unitControlHtml = "";
+      if (unitCfg && unitCfg.kind === "stepper") {
+        unitControlHtml = `
+          <div class="product-unit-editor">
+            <div>
+              <div class="product-unit-label">${escapeHtml(unitCfg.label)} (Your Property)</div>
+              <div class="product-unit-val">${escapeHtml(unitCfg.display)}</div>
             </div>
-            <p class="service-desc">${escapeHtml(svc.description)}</p>
+            <div class="stepper-controls">
+              <button class="step-btn" type="button" data-card-unit="${unitCfg.propKey}" data-card-delta="${-unitCfg.delta}" data-card-min="${unitCfg.min}" data-card-max="${unitCfg.max}" aria-label="Decrease ${escapeHtml(unitCfg.label)}">&minus;</button>
+              <button class="step-btn" type="button" data-card-unit="${unitCfg.propKey}" data-card-delta="${unitCfg.delta}" data-card-min="${unitCfg.min}" data-card-max="${unitCfg.max}" aria-label="Increase ${escapeHtml(unitCfg.label)}">+</button>
+            </div>
+          </div>
+        `;
+      } else if (unitCfg && unitCfg.kind === "holiday_jump") {
+        unitControlHtml = `
+          <div class="product-unit-editor">
+            <div>
+              <div class="product-unit-label">${escapeHtml(unitCfg.label)} Config</div>
+              <div class="product-unit-val">${escapeHtml(unitCfg.display)}</div>
+            </div>
+            <button class="tool-btn" type="button" data-jump-holiday="true">Customize &darr;</button>
+          </div>
+        `;
+      } else if (unitCfg && unitCfg.kind === "sewer_tier") {
+        unitControlHtml = `
+          <div class="product-unit-editor">
+            <span class="product-unit-label">Scope</span>
+            <select class="field-select" data-sewer-select="true" style="width: auto; padding: 4px 8px; font-size: 0.76rem;">
+              <option value="inspect" ${unitCfg.display === "inspect" ? "selected" : ""}>Camera Scope ($595)</option>
+              <option value="spot" ${unitCfg.display === "spot" ? "selected" : ""}>Spot Repair ($1,450)</option>
+              <option value="full" ${unitCfg.display === "full" ? "selected" : ""}>Main Line Est. ($3,850)</option>
+            </select>
+          </div>
+        `;
+      }
+
+      return `
+        <article id="svc-${svc.id}" class="product-card ${selected ? "is-selected" : ""}">
+          <div>
+            <div class="product-eyebrow-row">
+              <span class="product-tag ${tag.isTon ? "is-ton" : ""}">${escapeHtml(tag.text)}</span>
+              <button
+                class="product-add-btn"
+                type="button"
+                data-service-id="${svc.id}"
+                aria-pressed="${selected}"
+              >${selected ? "In Package &#10003;" : "+ Add"}</button>
+            </div>
+            <div class="service-name" style="margin-bottom: 5px;">${escapeHtml(svc.name)}</div>
+            <p class="service-desc" style="margin-bottom: 6px;">${escapeHtml(svc.description)}</p>
+            ${unitControlHtml}
           </div>
           <div class="service-footer">
             <div>
               <span class="service-price">${formatUsd(calc.priceUsd)}</span>
               <span class="service-price-ton">&middot; ${formatTon(priceTon)}</span>
             </div>
-            <span class="service-cadence">${escapeHtml(calc.metricNote)}</span>
+            <span class="service-cadence">${escapeHtml(svc.cadence)}</span>
           </div>
-        </button>
+        </article>
       `;
     }).join("");
 
+    // Add / Remove from package
     $("service-list").querySelectorAll("[data-service-id]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const id = btn.dataset.serviceId;
@@ -828,6 +954,42 @@
         triggerHaptic("light");
         renderServices();
         renderHolidayDesigner();
+        renderCheckout();
+      });
+    });
+
+    // Inline custom property unit steppers
+    $("service-list").querySelectorAll("[data-card-unit]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const key = btn.dataset.cardUnit;
+        const delta = Number(btn.dataset.cardDelta);
+        const min = Number(btn.dataset.cardMin);
+        const max = Number(btn.dataset.cardMax);
+        state.property[key] = Math.min(max, Math.max(min, (state.property[key] || min) + delta));
+        triggerHaptic("light");
+        renderPropertyMetrics();
+        renderServices();
+        renderHolidayDesigner();
+        renderCheckout();
+      });
+    });
+
+    $("service-list").querySelectorAll("[data-jump-holiday]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.selectedServices.add("holiday_lighting");
+        renderServices();
+        renderHolidayDesigner();
+        renderCheckout();
+        $("holiday-designer").scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+    });
+
+    $("service-list").querySelectorAll("[data-sewer-select]").forEach((sel) => {
+      sel.addEventListener("change", () => {
+        state.property.sewerScope = sel.value;
+        state.selectedServices.add("excavation_sewer");
+        renderServices();
         renderCheckout();
       });
     });
@@ -872,6 +1034,7 @@
     }).join("");
 
     $("val-hol-trees").textContent = String(state.holiday.trees);
+    if ($("val-hol-bushes")) $("val-hol-bushes").textContent = String(state.holiday.bushes || 0);
     $("val-hol-ridges").textContent = `${state.holiday.ridgeFt} ft`;
     $("val-hol-walkway").textContent = `${state.holiday.walkwayFt} ft`;
     $("holiday-storage-toggle").checked = state.holiday.includeStorage;
@@ -959,6 +1122,15 @@
         </div>
       `
     );
+
+    if (q.materialBufferFeeUsd > 0) {
+      rows.push(`
+        <div class="summary-row">
+          <span>Extra Materials Reserve (+50% on-site supply buffer)</span>
+          <strong>+${formatUsd(q.materialBufferFeeUsd)}</strong>
+        </div>
+      `);
+    }
 
     if (q.bundleDiscountUsd > 0 && q.bundleTier) {
       rows.push(`
@@ -1062,6 +1234,24 @@
     } else {
       cta.classList.remove("is-ton");
       cta.textContent = "Confirm Custom Package Booking";
+    }
+
+    // Render live interactive architectural preview of customer's house
+    if (VIS && $("visual-house-stage")) {
+      $("visual-house-stage").innerHTML = VIS.renderPropertySvg(state.property, state.selectedServices, state.holiday);
+      $("visual-stage-caption").textContent = `${state.property.stories}-Story · ${state.property.perimeterFt} ft roofline · ${state.property.windows} windows`;
+      $("visual-stage-mode").textContent = state.selectedServices.has("holiday_lighting")
+        ? `Twilight · ${(CFG.HOLIDAY_STYLES.find((s) => s.id === state.holiday.styleId) || CFG.HOLIDAY_STYLES[0]).label}`
+        : "Daylight Care Preview";
+    }
+    if ($("bag-items-count")) {
+      $("bag-items-count").textContent = `${q.items.length} item${q.items.length === 1 ? "" : "s"}`;
+    }
+    if ($("mobile-bag-total")) {
+      $("mobile-bag-total").textContent = state.paymentMethod === "ton_deposit"
+        ? `${formatUsd(q.depositUsd)} deposit`
+        : formatUsd(q.finalTotalUsd);
+      $("mobile-bag-sub").textContent = `${q.isTonPay ? formatTon(q.dueNowTon) : "Pay On-Site"} · ${q.items.length} item${q.items.length === 1 ? "" : "s"}`;
     }
 
     renderFullPlan();
@@ -1359,17 +1549,47 @@
     if (!PLAN) return;
     if (!state.weather && typeof PLAN.buildFallbackWeather === "function") {
       state.weather = PLAN.buildFallbackWeather();
-      $("weather-source-tag").textContent = "PNW Forecast (Syncing Live...)";
+    }
+    if (state.weather && $("weather-source-tag")) {
+      $("weather-source-tag").textContent = state.weather.live
+        ? "Live 7-Day Portland Forecast"
+        : "PNW Forecast (Syncing Live...)";
       renderWeatherAndTimeline();
     }
     const forecast = await PLAN.fetchPortlandWeather(lat, lng);
     state.weather = forecast;
-    $("weather-source-tag").textContent = forecast.live ? "Live 7-Day Portland Forecast" : "Typical PNW Forecast (Est.)";
+    if ($("weather-source-tag")) {
+      $("weather-source-tag").textContent = forecast.live
+        ? "Live 7-Day Portland Forecast"
+        : "Typical PNW Forecast (Est.)";
+    }
     renderWeatherAndTimeline();
+  }
+
+  function getCalibrationFeet() {
+    if (!RULER) return 6;
+    if (state.calPresetId === "custom") return Math.max(1, Number(state.calCustomFt) || 8);
+    const preset = RULER.CALIBRATION_PRESETS.find((p) => p.id === state.calPresetId);
+    return preset ? preset.feet : 6;
   }
 
   function renderPhotoStudio() {
     if (!PLAN) return;
+    const isRuler = state.canvasMode === "ruler";
+
+    // Mode switch & Google Street View controls
+    $("btn-mode-pins").classList.toggle("is-active", !isRuler);
+    $("btn-mode-ruler").classList.toggle("is-active", isRuler);
+    $("pins-controls-wrap").hidden = isRuler;
+    $("ruler-controls-wrap").hidden = !isRuler;
+    $("pin-notes-list").hidden = isRuler;
+    $("measure-results-list").hidden = !isRuler;
+
+    const hasGoogleKey = Boolean(getGoogleMapsKey());
+    $("btn-load-live-sv").hidden = !hasGoogleKey;
+    const activePhoto = getActivePhoto();
+    $("sv-rotate-group").hidden = !(hasGoogleKey && activePhoto && activePhoto.isLiveStreetView);
+
     // Pin palette
     $("pin-palette").innerHTML = PLAN.PIN_TYPES.map((pt) => {
       const on = pt.id === state.activePinTypeId;
@@ -1388,22 +1608,54 @@
       });
     });
 
+    // Ruler calibration presets & tool buttons
+    if (RULER) {
+      const calSelect = $("select-cal-preset");
+      if (!calSelect.options.length) {
+        calSelect.innerHTML = RULER.CALIBRATION_PRESETS.map(
+          (cp) => `<option value="${cp.id}">${escapeHtml(cp.label)}</option>`
+        ).join("");
+      }
+      calSelect.value = state.calPresetId;
+      $("input-cal-custom-ft").hidden = state.calPresetId !== "custom";
+
+      $("ruler-tool-palette").innerHTML = RULER.MEASURE_TOOLS.map((mt) => {
+        const on = mt.id === state.rulerToolId;
+        return `
+          <button class="pin-type-btn ${on ? "is-active" : ""}" type="button" data-ruler-tool="${mt.id}">
+            <span class="pin-dot" style="background: ${mt.color};"></span>
+            <span>${escapeHtml(mt.label)}</span>
+          </button>
+        `;
+      }).join("");
+
+      $("ruler-tool-palette").querySelectorAll("[data-ruler-tool]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.rulerToolId = btn.dataset.rulerTool;
+          state.pendingPoint = null;
+          renderPhotoStudio();
+        });
+      });
+    }
+
     // Thumbnails
     const thumbsEl = $("photo-thumbs");
     if (state.photos.length > 0) {
       thumbsEl.hidden = false;
       thumbsEl.innerHTML = state.photos.map((ph) => {
-        const active = ph.id === (getActivePhoto() && getActivePhoto().id);
+        const active = ph.id === (activePhoto && activePhoto.id);
+        const count = isRuler ? ((ph.measurements && ph.measurements.length) || 0) : ((ph.pins && ph.pins.length) || 0);
         return `
           <button class="photo-thumb-btn ${active ? "is-active" : ""}" type="button" data-photo-id="${ph.id}">
             <img src="${ph.dataUrl}" alt="${escapeHtml(ph.label)}" />
-            <span class="photo-thumb-label">${escapeHtml(ph.label)} (${ph.pins.length})</span>
+            <span class="photo-thumb-label">${escapeHtml(ph.label)} (${count})</span>
           </button>
         `;
       }).join("");
       thumbsEl.querySelectorAll("[data-photo-id]").forEach((btn) => {
         btn.addEventListener("click", () => {
           state.activePhotoId = btn.dataset.photoId;
+          state.pendingPoint = null;
           renderPhotoStudio();
         });
       });
@@ -1411,36 +1663,112 @@
       thumbsEl.hidden = true;
     }
 
-    const activePhoto = getActivePhoto();
     const imgEl = $("photo-canvas-img");
     const emptyEl = $("photo-empty-prompt");
     const pinsLayer = $("photo-pins-layer");
     const notesList = $("pin-notes-list");
+    const svgEl = $("photo-ruler-svg");
+    const measureListEl = $("measure-results-list");
 
     if (!activePhoto) {
       imgEl.hidden = true;
       emptyEl.hidden = false;
       pinsLayer.innerHTML = "";
       notesList.innerHTML = "";
+      if (svgEl) svgEl.innerHTML = "";
+      measureListEl.innerHTML = "";
       return;
     }
+
+    if (!activePhoto.measurements) activePhoto.measurements = [];
+    if (!activePhoto.pins) activePhoto.pins = [];
 
     emptyEl.hidden = true;
     imgEl.hidden = false;
     imgEl.src = activePhoto.dataUrl;
 
-    pinsLayer.innerHTML = activePhoto.pins.map((pin, idx) => {
-      const meta = PLAN.PIN_TYPES.find((t) => t.id === pin.typeId) || PLAN.PIN_TYPES[0];
-      return `
-        <button
-          class="photo-pin-marker"
-          type="button"
-          style="left: ${pin.xPct}%; top: ${pin.yPct}%; background: ${meta.color};"
-          title="${escapeHtml(meta.label)}: ${escapeHtml(pin.note)}"
-          data-remove-pin="${pin.id}"
-        >${idx + 1}</button>
-      `;
-    }).join("");
+    // Render SVG ruler lines in Ruler mode
+    if (svgEl) {
+      if (!isRuler) {
+        svgEl.innerHTML = "";
+      } else {
+        const shapes = [];
+        if (activePhoto.calibration) {
+          const c = activePhoto.calibration;
+          shapes.push(
+            `<line x1="${c.p1.xPct}" y1="${c.p1.yPct}" x2="${c.p2.xPct}" y2="${c.p2.yPct}" stroke="#0098EA" stroke-width="0.9" stroke-dasharray="1.5 1" />`,
+            `<circle cx="${c.p1.xPct}" cy="${c.p1.yPct}" r="1.2" fill="#0098EA" stroke="#ffffff" stroke-width="0.4" />`,
+            `<circle cx="${c.p2.xPct}" cy="${c.p2.yPct}" r="1.2" fill="#0098EA" stroke="#ffffff" stroke-width="0.4" />`
+          );
+        }
+        activePhoto.measurements.forEach((m) => {
+          const meta = (RULER && RULER.MEASURE_TOOLS.find((t) => t.id === m.toolId)) || { color: "#16A34A" };
+          shapes.push(
+            `<line x1="${m.p1.xPct}" y1="${m.p1.yPct}" x2="${m.p2.xPct}" y2="${m.p2.yPct}" stroke="${meta.color}" stroke-width="1.1" />`,
+            `<circle cx="${m.p1.xPct}" cy="${m.p1.yPct}" r="1.3" fill="${meta.color}" stroke="#ffffff" stroke-width="0.4" />`,
+            `<circle cx="${m.p2.xPct}" cy="${m.p2.yPct}" r="1.3" fill="${meta.color}" stroke="#ffffff" stroke-width="0.4" />`
+          );
+        });
+        if (state.pendingPoint) {
+          shapes.push(
+            `<circle cx="${state.pendingPoint.xPct}" cy="${state.pendingPoint.yPct}" r="1.6" fill="#FFE4A3" stroke="#12392B" stroke-width="0.5" />`
+          );
+        }
+        svgEl.innerHTML = shapes.join("");
+      }
+    }
+
+    // Ruler calibration badge & measured items list
+    if (isRuler) {
+      $("ruler-cal-badge").textContent = activePhoto.calibration
+        ? `Scale Locked (${activePhoto.calibration.refFeet} ft ref) ✓`
+        : state.pendingPoint
+          ? "Tap 2nd end of reference object..."
+          : "Step 1: Tap 2 ends of reference object";
+
+      const hasMeasured = activePhoto.measurements.length > 0;
+      $("btn-apply-measured-to-quote").hidden = !hasMeasured;
+
+      if (!hasMeasured) {
+        measureListEl.innerHTML = `<div class="section-hint">${activePhoto.calibration ? "Scale locked! Pick Tree Height, Bush / Hedge, or Gable above and tap 2 endpoints on the photo." : "Set scale with 2 taps on a known fence (6 ft) or door (6.7 ft), then measure any tree or bush!"}</div>`;
+      } else {
+        measureListEl.innerHTML = activePhoto.measurements.map((m, idx) => {
+          const meta = (RULER && RULER.MEASURE_TOOLS.find((t) => t.id === m.toolId)) || { label: m.toolId, color: "#16A34A" };
+          return `
+            <div class="measure-row">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span class="pin-dot" style="background: ${meta.color}; width: 11px; height: 11px;"></span>
+                <span><strong>#${idx + 1} ${escapeHtml(meta.label.replace(/^Measure /, ""))}:</strong> <span class="mono">${m.feet.toFixed(1)} ft</span> &mdash; ${escapeHtml(m.estimate.summary)}</span>
+              </div>
+              <button class="tool-btn" type="button" data-del-measure="${m.id}" aria-label="Remove measurement">&times;</button>
+            </div>
+          `;
+        }).join("");
+
+        measureListEl.querySelectorAll("[data-del-measure]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            activePhoto.measurements = activePhoto.measurements.filter((x) => x.id !== btn.dataset.delMeasure);
+            renderPhotoStudio();
+          });
+        });
+      }
+    }
+
+    // Pins layer (visible in Design Pins mode)
+    pinsLayer.innerHTML = isRuler
+      ? ""
+      : activePhoto.pins.map((pin, idx) => {
+          const meta = PLAN.PIN_TYPES.find((t) => t.id === pin.typeId) || PLAN.PIN_TYPES[0];
+          return `
+            <button
+              class="photo-pin-marker"
+              type="button"
+              style="left: ${pin.xPct}%; top: ${pin.yPct}%; background: ${meta.color};"
+              title="${escapeHtml(meta.label)}: ${escapeHtml(pin.note)}"
+              data-remove-pin="${pin.id}"
+            >${idx + 1}</button>
+          `;
+        }).join("");
 
     pinsLayer.querySelectorAll("[data-remove-pin]").forEach((btn) => {
       btn.addEventListener("click", (e) => {
@@ -1804,7 +2132,7 @@
     }
 
     $("ops-margin-note").textContent =
-      `Direct COGS breakdown: Materials ${formatUsd(quote.cogs.directMaterialsUsd)} + Field Crew ${formatUsd(quote.cogs.directCrewLaborUsd)} (${quote.cogs.directCrewHours} hrs) + Dispatch/Max-Fuel/Tolls ${formatUsd(quote.cogs.directDispatchUsd)}. ` +
+      `Direct COGS breakdown: Materials ${formatUsd(quote.cogs.directMaterialsUsd)} (incl. +50% / ${quote.cogs.materialsMultiplier}x safety buffer) + Field Crew ${formatUsd(quote.cogs.directCrewLaborUsd)} (${quote.cogs.directCrewHours} hrs) + Dispatch/Max-Fuel/Tolls ${formatUsd(quote.cogs.directDispatchUsd)}. ` +
       `Auto-floor locked at ≥ ${minPct}% gross margin (min protected quote ${formatUsd(quote.minProtectedPriceUsd)}).` +
       (bonusFuel > 0 ? ` Filling up at ${quote.dispatch.cheapestFuel.name} adds +$${bonusFuel.toFixed(2)} bonus margin.` : "");
   }
@@ -2016,8 +2344,8 @@
       btn.addEventListener("click", () => {
         const key = btn.dataset.hol;
         const delta = Number(btn.dataset.delta);
-        const maxs = { trees: 15, ridgeFt: 240, walkwayFt: 240 };
-        state.holiday[key] = Math.min(maxs[key], Math.max(0, state.holiday[key] + delta));
+        const maxs = { trees: 20, bushes: 30, ridgeFt: 240, walkwayFt: 240 };
+        state.holiday[key] = Math.min(maxs[key] || 30, Math.max(0, (state.holiday[key] || 0) + delta));
         triggerHaptic("light");
         renderServices();
         renderHolidayDesigner();
@@ -2056,8 +2384,99 @@
     $("btn-checkout").addEventListener("click", handleCheckout);
     $("btn-open-full-plan").addEventListener("click", () => switchTab("plan"));
     $("btn-plan-to-checkout").addEventListener("click", () => switchTab("book"));
+    if ($("btn-mobile-bag-jump")) {
+      $("btn-mobile-bag-jump").addEventListener("click", () => {
+        switchTab("book");
+        const aside = $("checkout-aside");
+        if (aside) aside.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    }
     $("btn-open-wallet-setup").addEventListener("click", () => switchTab("ton"));
     $("btn-new-booking-shortcut").addEventListener("click", () => switchTab("book"));
+    $("btn-open-streetview-ruler").addEventListener("click", () => {
+      state.canvasMode = "ruler";
+      state.pendingPoint = null;
+      switchTab("plan");
+      showToast("Upload a Street View screenshot or yard photo, set scale with 2 taps, then measure trees & bushes!");
+    });
+
+    // Canvas mode toggle (Design Pins vs Street View & Tree/Bush Ruler)
+    document.querySelectorAll("[data-canvas-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.canvasMode = btn.dataset.canvasMode;
+        state.pendingPoint = null;
+        renderPhotoStudio();
+      });
+    });
+
+    $("select-cal-preset").addEventListener("change", (e) => {
+      state.calPresetId = e.target.value;
+      renderPhotoStudio();
+    });
+
+    $("input-cal-custom-ft").addEventListener("change", (e) => {
+      state.calCustomFt = Math.max(1, Number(e.target.value) || 8);
+    });
+
+    // Live Google Street View loader + 45-degree heading rotation (when Google Maps key is active)
+    const loadLiveStreetViewPhoto = (heading) => {
+      const gKey = getGoogleMapsKey();
+      if (!gKey || !RULER) return;
+      state.svHeading = ((heading % 360) + 360) % 360;
+      const url = RULER.buildStreetViewHeadingUrl(state.property.lat, state.property.lng, state.svHeading, gKey);
+      let existing = state.photos.find((p) => p.id === "live_streetview");
+      if (existing) {
+        existing.dataUrl = url;
+        existing.label = `Street View (${state.svHeading}°)`;
+        existing.calibration = null;
+        existing.measurements = [];
+      } else {
+        state.photos.unshift({
+          id: "live_streetview",
+          label: `Street View (${state.svHeading}°)`,
+          dataUrl: url,
+          isLiveStreetView: true,
+          pins: [],
+          calibration: null,
+          measurements: []
+        });
+      }
+      state.activePhotoId = "live_streetview";
+      state.canvasMode = "ruler";
+      state.rulerToolId = "calibrate";
+      state.pendingPoint = null;
+      renderPhotoStudio();
+    };
+
+    $("btn-load-live-sv").addEventListener("click", () => loadLiveStreetViewPhoto(state.svHeading));
+    $("btn-sv-rot-left").addEventListener("click", () => loadLiveStreetViewPhoto(state.svHeading - 45));
+    $("btn-sv-rot-right").addEventListener("click", () => loadLiveStreetViewPhoto(state.svHeading + 45));
+
+    // Apply all measured trees, bushes & gables straight into Holiday Light Quote & BOM
+    $("btn-apply-measured-to-quote").addEventListener("click", () => {
+      const active = getActivePhoto();
+      if (!active || !active.measurements || !active.measurements.length) return;
+
+      let treeUnits = 0;
+      let bushNets = 0;
+      let ridgeFeet = 0;
+      active.measurements.forEach((m) => {
+        if (m.toolId === "tree") treeUnits += Math.round(m.estimate.estTreeUnits || 1);
+        else if (m.toolId === "bush") bushNets += (m.estimate.nets || 1);
+        else if (m.toolId === "gable") ridgeFeet += Math.round(m.feet);
+      });
+
+      state.selectedServices.add("holiday_lighting");
+      if (treeUnits > 0) state.holiday.trees = Math.min(20, treeUnits);
+      if (bushNets > 0) state.holiday.bushes = Math.min(30, bushNets);
+      if (ridgeFeet > 0) state.holiday.ridgeFt = Math.min(240, state.holiday.ridgeFt + ridgeFeet);
+
+      renderServices();
+      renderHolidayDesigner();
+      renderCheckout();
+      triggerHaptic("success");
+      showToast(`Applied measured items to Holiday Quote (${treeUnits} tree wrap(s), ${bushNets} bush net(s)${ridgeFeet ? `, +${ridgeFeet} ft gables` : ""})!`);
+    });
 
     // Photo Design Studio events
     $("input-property-photo").addEventListener("change", (e) => {
@@ -2071,12 +2490,16 @@
             id: newId,
             label: file.name.replace(/\.[^.]+$/, "").slice(0, 22) || `Property Photo ${state.photos.length + 1}`,
             dataUrl: reader.result,
-            pins: []
+            pins: [],
+            calibration: null,
+            measurements: []
           });
           state.activePhotoId = newId;
+          state.pendingPoint = null;
+          if (state.canvasMode === "ruler") state.rulerToolId = "calibrate";
           renderPhotoStudio();
           renderFullPlan();
-          showToast("Photo added! Tap anywhere on it to place design pins.");
+          showToast(state.canvasMode === "ruler" ? "Photo loaded! Tap 2 ends of a fence or door to set scale." : "Photo added! Tap anywhere on it to place design pins.");
         };
         reader.readAsDataURL(file);
       });
@@ -2092,22 +2515,32 @@
           dataUrl: "assets/hero-portland.jpg",
           pins: [
             { id: "p1", xPct: 48, yPct: 34, typeId: "holiday_lights", note: "Warm White C9s along main gable & porch fascia" }
-          ]
+          ],
+          calibration: null,
+          measurements: []
         });
       }
       state.activePhotoId = "sample_front";
+      state.pendingPoint = null;
       renderPhotoStudio();
       renderFullPlan();
     });
 
     $("btn-clear-photo-pins").addEventListener("click", () => {
       const active = getActivePhoto();
-      if (active) {
+      if (!active) return;
+      if (state.canvasMode === "ruler") {
+        active.calibration = null;
+        active.measurements = [];
+        state.pendingPoint = null;
+        state.rulerToolId = "calibrate";
+        showToast("Cleared scale & measurements on this photo.");
+      } else {
         active.pins = [];
-        renderPhotoStudio();
-        renderFullPlan();
         showToast("Cleared pins on this photo.");
       }
+      renderPhotoStudio();
+      renderFullPlan();
     });
 
     $("photo-canvas-wrap").addEventListener("click", (e) => {
@@ -2116,13 +2549,72 @@
       if (e.target.closest("[data-remove-pin]")) return;
       const rect = $("photo-canvas-img").getBoundingClientRect();
       if (!rect.width || !rect.height) return;
-      const xPct = Math.max(3, Math.min(97, Math.round(((e.clientX - rect.left) / rect.width) * 100)));
-      const yPct = Math.max(3, Math.min(97, Math.round(((e.clientY - rect.top) / rect.height) * 100)));
+      const xPct = Math.max(1, Math.min(99, Number((((e.clientX - rect.left) / rect.width) * 100).toFixed(2))));
+      const yPct = Math.max(1, Math.min(99, Number((((e.clientY - rect.top) / rect.height) * 100).toFixed(2))));
+
+      if (state.canvasMode === "ruler" && RULER) {
+        if (!state.pendingPoint) {
+          if (state.rulerToolId !== "calibrate" && !active.calibration) {
+            state.rulerToolId = "calibrate";
+            showToast("Set scale first: tap both ends of a known fence (6 ft) or door (6.7 ft).");
+          }
+          state.pendingPoint = { xPct, yPct };
+          renderPhotoStudio();
+          return;
+        }
+
+        const p1 = state.pendingPoint;
+        const p2 = { xPct, yPct };
+        state.pendingPoint = null;
+        const distPx = RULER.pixelDistance(p1, p2, rect.width, rect.height);
+        if (distPx < 6) {
+          showToast("Tap two distinct points further apart.");
+          renderPhotoStudio();
+          return;
+        }
+
+        if (state.rulerToolId === "calibrate" || !active.calibration) {
+          const refFeet = getCalibrationFeet();
+          active.calibration = {
+            p1,
+            p2,
+            refFeet,
+            pxPerFoot: distPx / refFeet,
+            refWidth: rect.width,
+            refHeight: rect.height
+          };
+          state.rulerToolId = "tree";
+          triggerHaptic("success");
+          showToast(`Scale locked (${refFeet} ft)! Now tap bottom-to-top of any tree or across any bush.`);
+          renderPhotoStudio();
+          return;
+        }
+
+        // Adjust scale proportionally if image resized since calibration
+        const scaleRatio = rect.width / (active.calibration.refWidth || rect.width);
+        const effPxPerFt = active.calibration.pxPerFoot * scaleRatio;
+        const feet = Math.max(0.5, Number((distPx / effPxPerFt).toFixed(1)));
+        const estimate = RULER.estimateHolidayLightMaterials(state.rulerToolId, feet);
+
+        active.measurements.push({
+          id: `meas_${Date.now()}`,
+          toolId: state.rulerToolId,
+          p1,
+          p2,
+          feet,
+          estimate
+        });
+        triggerHaptic("success");
+        showToast(`Measured ${estimate.summary}`);
+        renderPhotoStudio();
+        return;
+      }
+
       const meta = PLAN.PIN_TYPES.find((t) => t.id === state.activePinTypeId) || PLAN.PIN_TYPES[0];
       active.pins.push({
         id: `pin_${Date.now()}`,
-        xPct,
-        yPct,
+        xPct: Math.round(xPct),
+        yPct: Math.round(yPct),
         typeId: meta.id,
         note: `${meta.label} — click to customize note`
       });
