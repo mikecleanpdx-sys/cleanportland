@@ -5,6 +5,7 @@
   const PM = window.CleanPortlandMeasure;
   const REC = window.CleanPortlandRecords;
   const RULER = window.CleanPortlandStreetRuler;
+  const VIS = window.CleanPortlandVisualizer;
   const DISP = window.CleanPortlandDispatch;
   const PLAN = window.CleanPortlandPlanner;
   const INV = window.CleanPortlandInventory;
@@ -31,6 +32,8 @@
       windows: defaultPreset.windows,
       drivewaySqFt: defaultPreset.drivewaySqFt,
       solarPanels: defaultPreset.solarPanels,
+      remodelSqFt: Math.max(400, Math.round(defaultPreset.footprintSqFt * 0.45)),
+      sewerScope: "inspect", // inspect | spot | full
       source: defaultPreset.source,
       polygon: defaultPreset.polygon,
       tracedFt: 0,
@@ -280,13 +283,18 @@
         return { priceUsd, metricNote: `${p.solarPanels} panels` };
       }
       case "remodel_painting": {
-        const scopeSqFt = Math.max(400, Math.round(p.footprintSqFt * 0.45));
+        const scopeSqFt = p.remodelSqFt || Math.max(400, Math.round(p.footprintSqFt * 0.45));
         const priceUsd = Math.max(R.remodelPaintingMinUsd || 650, Math.round(scopeSqFt * (R.remodelPaintingPerSqFt || 1.65)));
-        return { priceUsd, metricNote: `~${scopeSqFt.toLocaleString()} sq ft est.` };
+        return { priceUsd, metricNote: `${scopeSqFt.toLocaleString()} sq ft scope` };
       }
       case "excavation_sewer": {
-        const priceUsd = R.excavationSewerBaseUsd || 495;
-        return { priceUsd, metricNote: "Scope + dispatch" };
+        const tierMap = {
+          inspect: { usd: R.excavationSewerBaseUsd || 495, label: "Camera Scope + Locate" },
+          spot: { usd: 1450, label: "Spot Repair + Drain" },
+          full: { usd: 3850, label: "Main Line Excavation Est." }
+        };
+        const chosen = tierMap[p.sewerScope] || tierMap.inspect;
+        return { priceUsd: chosen.usd, metricNote: chosen.label };
       }
       default:
         return { priceUsd: 175, metricNote: "" };
@@ -797,47 +805,136 @@
     });
   }
 
+  function getServiceInlineUnitConfig(svcId) {
+    const p = state.property;
+    switch (svcId) {
+      case "gutter_cleaning":
+        return { kind: "stepper", propKey: "perimeterFt", delta: 10, min: 60, max: 900, label: "Roofline", display: `${p.perimeterFt} linear ft` };
+      case "roof_moss":
+        return { kind: "stepper", propKey: "roofSqFt", delta: 100, min: 600, max: 12000, label: "Roof Area", display: `${p.roofSqFt.toLocaleString()} sq ft` };
+      case "window_cleaning":
+        return { kind: "stepper", propKey: "windows", delta: 2, min: 4, max: 120, label: "Windows", display: `${p.windows} panes` };
+      case "pressure_washing":
+        return { kind: "stepper", propKey: "drivewaySqFt", delta: 50, min: 150, max: 8000, label: "Concrete", display: `${p.drivewaySqFt.toLocaleString()} sq ft` };
+      case "solar_wash":
+        return { kind: "stepper", propKey: "solarPanels", delta: 2, min: 4, max: 80, label: "Solar Array", display: `${p.solarPanels} panels` };
+      case "remodel_painting":
+        return { kind: "stepper", propKey: "remodelSqFt", delta: 100, min: 300, max: 6000, label: "Project Area", display: `${(p.remodelSqFt || 870).toLocaleString()} sq ft` };
+      case "holiday_lighting": {
+        const h = computeHolidayPrice();
+        return { kind: "holiday_jump", label: "Display", display: `${h.feet} ft · ${state.holiday.trees}t / ${state.holiday.bushes || 0}b` };
+      }
+      case "excavation_sewer":
+        return { kind: "sewer_tier", label: "Scope", display: p.sewerScope || "inspect" };
+      default:
+        return null;
+    }
+  }
+
+  function getServiceMerchTag(svcId) {
+    const tags = {
+      gutter_cleaning: { text: "Most Popular", isTon: false },
+      holiday_lighting: { text: "Seasonal Favorite", isTon: true },
+      roof_moss: { text: "PNW Essential", isTon: false },
+      window_cleaning: { text: "Pure-Water Shine", isTon: true },
+      pressure_washing: { text: "Instant Curb Appeal", isTon: false },
+      solar_wash: { text: "Peak Output", isTon: true },
+      remodel_painting: { text: "CCB# 214731", isTon: false },
+      excavation_sewer: { text: "Licensed Utility", isTon: false }
+    };
+    return tags[svcId] || { text: "Custom Unit", isTon: false };
+  }
+
   function renderServices() {
     const count = state.selectedServices.size;
     const bundle = CFG.BUNDLE_TIERS.find((b) => count >= b.minServices);
     if (bundle) {
-      $("bundle-bar-text").innerHTML = `<strong>${escapeHtml(bundle.label)}</strong> applied automatically to your custom package.`;
+      $("bundle-bar-text").innerHTML = `<strong>${escapeHtml(bundle.label)}</strong> unlocked for your custom property package!`;
       $("bundle-bar-pill").textContent = `${count} Services · -${bundle.discountPercent}%`;
     } else {
       $("bundle-bar-text").textContent = "Add 1 more service to unlock 8% Bundle Savings (up to 15% for 4+ services).";
       $("bundle-bar-pill").textContent = `${count} Service`;
     }
 
+    // Animated e-commerce savings progress bar
+    const pct = Math.min(100, Math.round((Math.min(4, count) / 4) * 100));
+    if ($("bundle-progress-fill")) $("bundle-progress-fill").style.width = `${pct}%`;
+    document.querySelectorAll("#bundle-milestones [data-tier]").forEach((el) => {
+      el.classList.toggle("is-hit", count >= Number(el.dataset.tier));
+    });
+
     $("service-list").innerHTML = CFG.SERVICES.map((svc) => {
       const selected = state.selectedServices.has(svc.id);
       const calc = computeServicePrice(svc.id);
       const priceTon = usdToTon(calc.priceUsd);
-      return `
-        <button
-          id="svc-${svc.id}"
-          class="service-option ${selected ? "is-selected" : ""}"
-          type="button"
-          data-service-id="${svc.id}"
-          aria-pressed="${selected}"
-        >
-          <div>
-            <div class="service-top">
-              <span class="service-name">${escapeHtml(svc.name)}</span>
-              <span class="service-check" aria-hidden="true">${selected ? "&#10003;" : ""}</span>
+      const tag = getServiceMerchTag(svc.id);
+      const unitCfg = getServiceInlineUnitConfig(svc.id);
+
+      let unitControlHtml = "";
+      if (unitCfg && unitCfg.kind === "stepper") {
+        unitControlHtml = `
+          <div class="product-unit-editor">
+            <div>
+              <div class="product-unit-label">${escapeHtml(unitCfg.label)} (Your Property)</div>
+              <div class="product-unit-val">${escapeHtml(unitCfg.display)}</div>
             </div>
-            <p class="service-desc">${escapeHtml(svc.description)}</p>
+            <div class="stepper-controls">
+              <button class="step-btn" type="button" data-card-unit="${unitCfg.propKey}" data-card-delta="${-unitCfg.delta}" data-card-min="${unitCfg.min}" data-card-max="${unitCfg.max}" aria-label="Decrease ${escapeHtml(unitCfg.label)}">&minus;</button>
+              <button class="step-btn" type="button" data-card-unit="${unitCfg.propKey}" data-card-delta="${unitCfg.delta}" data-card-min="${unitCfg.min}" data-card-max="${unitCfg.max}" aria-label="Increase ${escapeHtml(unitCfg.label)}">+</button>
+            </div>
+          </div>
+        `;
+      } else if (unitCfg && unitCfg.kind === "holiday_jump") {
+        unitControlHtml = `
+          <div class="product-unit-editor">
+            <div>
+              <div class="product-unit-label">${escapeHtml(unitCfg.label)} Config</div>
+              <div class="product-unit-val">${escapeHtml(unitCfg.display)}</div>
+            </div>
+            <button class="tool-btn" type="button" data-jump-holiday="true">Customize &darr;</button>
+          </div>
+        `;
+      } else if (unitCfg && unitCfg.kind === "sewer_tier") {
+        unitControlHtml = `
+          <div class="product-unit-editor">
+            <span class="product-unit-label">Scope</span>
+            <select class="field-select" data-sewer-select="true" style="width: auto; padding: 4px 8px; font-size: 0.76rem;">
+              <option value="inspect" ${unitCfg.display === "inspect" ? "selected" : ""}>Camera Scope ($495)</option>
+              <option value="spot" ${unitCfg.display === "spot" ? "selected" : ""}>Spot Repair ($1,450)</option>
+              <option value="full" ${unitCfg.display === "full" ? "selected" : ""}>Main Line Est. ($3,850)</option>
+            </select>
+          </div>
+        `;
+      }
+
+      return `
+        <article id="svc-${svc.id}" class="product-card ${selected ? "is-selected" : ""}">
+          <div>
+            <div class="product-eyebrow-row">
+              <span class="product-tag ${tag.isTon ? "is-ton" : ""}">${escapeHtml(tag.text)}</span>
+              <button
+                class="product-add-btn"
+                type="button"
+                data-service-id="${svc.id}"
+                aria-pressed="${selected}"
+              >${selected ? "In Package &#10003;" : "+ Add"}</button>
+            </div>
+            <div class="service-name" style="margin-bottom: 5px;">${escapeHtml(svc.name)}</div>
+            <p class="service-desc" style="margin-bottom: 6px;">${escapeHtml(svc.description)}</p>
+            ${unitControlHtml}
           </div>
           <div class="service-footer">
             <div>
               <span class="service-price">${formatUsd(calc.priceUsd)}</span>
               <span class="service-price-ton">&middot; ${formatTon(priceTon)}</span>
             </div>
-            <span class="service-cadence">${escapeHtml(calc.metricNote)}</span>
+            <span class="service-cadence">${escapeHtml(svc.cadence)}</span>
           </div>
-        </button>
+        </article>
       `;
     }).join("");
 
+    // Add / Remove from package
     $("service-list").querySelectorAll("[data-service-id]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const id = btn.dataset.serviceId;
@@ -853,6 +950,42 @@
         triggerHaptic("light");
         renderServices();
         renderHolidayDesigner();
+        renderCheckout();
+      });
+    });
+
+    // Inline custom property unit steppers
+    $("service-list").querySelectorAll("[data-card-unit]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const key = btn.dataset.cardUnit;
+        const delta = Number(btn.dataset.cardDelta);
+        const min = Number(btn.dataset.cardMin);
+        const max = Number(btn.dataset.cardMax);
+        state.property[key] = Math.min(max, Math.max(min, (state.property[key] || min) + delta));
+        triggerHaptic("light");
+        renderPropertyMetrics();
+        renderServices();
+        renderHolidayDesigner();
+        renderCheckout();
+      });
+    });
+
+    $("service-list").querySelectorAll("[data-jump-holiday]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.selectedServices.add("holiday_lighting");
+        renderServices();
+        renderHolidayDesigner();
+        renderCheckout();
+        $("holiday-designer").scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+    });
+
+    $("service-list").querySelectorAll("[data-sewer-select]").forEach((sel) => {
+      sel.addEventListener("change", () => {
+        state.property.sewerScope = sel.value;
+        state.selectedServices.add("excavation_sewer");
+        renderServices();
         renderCheckout();
       });
     });
@@ -1097,6 +1230,24 @@
     } else {
       cta.classList.remove("is-ton");
       cta.textContent = "Confirm Custom Package Booking";
+    }
+
+    // Render live interactive architectural preview of customer's house
+    if (VIS && $("visual-house-stage")) {
+      $("visual-house-stage").innerHTML = VIS.renderPropertySvg(state.property, state.selectedServices, state.holiday);
+      $("visual-stage-caption").textContent = `${state.property.stories}-Story · ${state.property.perimeterFt} ft roofline · ${state.property.windows} windows`;
+      $("visual-stage-mode").textContent = state.selectedServices.has("holiday_lighting")
+        ? `Twilight · ${(CFG.HOLIDAY_STYLES.find((s) => s.id === state.holiday.styleId) || CFG.HOLIDAY_STYLES[0]).label}`
+        : "Daylight Care Preview";
+    }
+    if ($("bag-items-count")) {
+      $("bag-items-count").textContent = `${q.items.length} item${q.items.length === 1 ? "" : "s"}`;
+    }
+    if ($("mobile-bag-total")) {
+      $("mobile-bag-total").textContent = state.paymentMethod === "ton_deposit"
+        ? `${formatUsd(q.depositUsd)} deposit`
+        : formatUsd(q.finalTotalUsd);
+      $("mobile-bag-sub").textContent = `${q.isTonPay ? formatTon(q.dueNowTon) : "Pay On-Site"} · ${q.items.length} item${q.items.length === 1 ? "" : "s"}`;
     }
 
     renderFullPlan();
@@ -2221,6 +2372,13 @@
     $("btn-checkout").addEventListener("click", handleCheckout);
     $("btn-open-full-plan").addEventListener("click", () => switchTab("plan"));
     $("btn-plan-to-checkout").addEventListener("click", () => switchTab("book"));
+    if ($("btn-mobile-bag-jump")) {
+      $("btn-mobile-bag-jump").addEventListener("click", () => {
+        switchTab("book");
+        const aside = $("checkout-aside");
+        if (aside) aside.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    }
     $("btn-open-wallet-setup").addEventListener("click", () => switchTab("ton"));
     $("btn-new-booking-shortcut").addEventListener("click", () => switchTab("book"));
     $("btn-open-streetview-ruler").addEventListener("click", () => {

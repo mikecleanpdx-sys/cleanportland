@@ -295,8 +295,21 @@
             </div>
 
             <div id="bundle-bar" class="bundle-bar">
-              <span id="bundle-bar-text">Bundle 2+ services to unlock 8%–15% automatic package savings.</span>
-              <span id="bundle-bar-pill" class="bundle-pill">1 Service</span>
+              <div style="display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 10px;">
+                <span id="bundle-bar-text">Bundle 2+ services to unlock 8%–15% automatic package savings.</span>
+                <span id="bundle-bar-pill" class="bundle-pill">1 Service</span>
+              </div>
+              <div class="bundle-progress-wrap">
+                <div class="bundle-progress-track">
+                  <div id="bundle-progress-fill" class="bundle-progress-fill" style="width: 33%;"></div>
+                </div>
+                <div id="bundle-milestones" class="bundle-milestones">
+                  <span data-tier="1">1 Service</span>
+                  <span data-tier="2">2 &middot; 8% Off</span>
+                  <span data-tier="3">3 &middot; 12% Off</span>
+                  <span data-tier="4">4+ &middot; 15% Off</span>
+                </div>
+              </div>
             </div>
 
             <div id="service-list" class="service-list"></div>
@@ -434,9 +447,21 @@
           </section>
         </div>
 
-        <!-- Sticky Summary & Checkout -->
-        <aside class="checkout-card" aria-label="Quote summary and Tonkeeper checkout">
-          <h2 class="checkout-title">Measured Package Quote</h2>
+        <!-- Sticky Visual Preview, Package Bag & Checkout -->
+        <aside id="checkout-aside" class="checkout-card" aria-label="Live property preview, quote summary and Tonkeeper checkout">
+          <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 10px;">
+            <h2 class="checkout-title" style="margin: 0;">Your Custom Package</h2>
+            <span id="bag-items-count" class="scan-source-tag">2 items</span>
+          </div>
+
+          <!-- Live Interactive Architectural Preview (updates with stories, services & holiday lights) -->
+          <div class="visual-stage-card">
+            <div id="visual-house-stage"></div>
+            <div class="visual-stage-bar">
+              <span id="visual-stage-caption">Live preview of your 2-Story property</span>
+              <span id="visual-stage-mode" class="mono" style="color: var(--ink-ton); font-weight: 700;">Twilight Preview</span>
+            </div>
+          </div>
 
           <div id="wallet-connected-bar" class="wallet-connected-bar" hidden>
             <span class="wallet-connected-label">Tonkeeper Connected</span>
@@ -961,12 +986,24 @@
     </div>
   </div>
 
+  <!-- Mobile Floating Package Bag Bar -->
+  <div id="mobile-bag-bar" class="mobile-bag-bar" aria-label="Mobile package summary">
+    <div>
+      <div id="mobile-bag-total" class="mobile-bag-total">$0</div>
+      <div id="mobile-bag-sub" class="mobile-bag-sub">0.00 TON &middot; 2 items</div>
+    </div>
+    <button id="btn-mobile-bag-jump" class="btn-primary is-ton" type="button" style="width: auto; padding: 10px 16px; font-size: 0.86rem;">
+      Review &amp; Book &rarr;
+    </button>
+  </div>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="config.js"></script>
   <script src="property-measure.js"></script>
   <script src="property-records.js"></script>
   <script src="streetview-ruler.js"></script>
+  <script src="property-visualizer.js"></script>
   <script src="dispatch-routing.js"></script>
   <script src="plan-designer.js"></script>
   <script src="inventory-buyer.js"></script>
