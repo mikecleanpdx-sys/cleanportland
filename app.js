@@ -557,9 +557,20 @@
     ingestPropertyRecords(state.property);
   }
 
-  async function scanEnteredAddress(rawQuery) {
-    const query = rawQuery.trim();
-    if (query.length < 4) {
+  function hideAddressSuggestions() {
+    const box = $("address-suggestions");
+    const inp = $("input-scan-address");
+    if (box) {
+      box.hidden = true;
+      box.innerHTML = "";
+    }
+    if (inp) inp.setAttribute("aria-expanded", "false");
+  }
+
+  async function scanEnteredAddress(rawQuery, magicKey) {
+    const query = String(rawQuery || "").trim();
+    hideAddressSuggestions();
+    if (query.length < 3) {
       showToast("Enter a street address to scan.");
       return;
     }
@@ -567,38 +578,44 @@
     const btn = $("btn-scan-address");
     btn.disabled = true;
     btn.textContent = "Scanning...";
-    $("scan-status-text").textContent = `Geocoding & fetching building footprint for "${query}"...`;
+    $("scan-status-text").textContent = `Locating rooftop & fetching Metro GIS footprint for "${query}"...`;
 
     try {
-      const geo = await PM.geocodeAddress(query);
+      const geo = await PM.geocodeAddress(query, magicKey);
       if (!geo) {
-        $("scan-status-text").textContent = `Could not pinpoint "${query}" — try adding Portland, OR or use click-to-measure on the map.`;
-        showToast("Address not found — try adding city & ZIP.");
+        $("scan-status-text").textContent = `Could not pinpoint "${query}" — pick a suggestion from the dropdown or add City & ZIP.`;
+        showToast("Address not found — try typing the street number & name.");
         return;
       }
 
+      const resolvedAddr = geo.displayName || query;
       const gKey = getGoogleMapsKey();
-      const [osmFootprint, googleSolar] = await Promise.all([
-        PM.fetchOsmBuildingFootprint(geo.lat, geo.lng),
+      const [footprint, googleSolar] = await Promise.all([
+        typeof PM.fetchBestBuildingFootprint === "function"
+          ? PM.fetchBestBuildingFootprint(geo.lat, geo.lng, resolvedAddr)
+          : PM.fetchOsmBuildingFootprint(geo.lat, geo.lng),
         PM.fetchGoogleSolarInsights(geo.lat, geo.lng, gKey)
       ]);
 
-      const stories = (osmFootprint && osmFootprint.stories) || state.property.stories || 2;
-      const perimeterFt = (osmFootprint && osmFootprint.perimeterFt) || 180;
-      const footprintSqFt = (osmFootprint && osmFootprint.footprintSqFt) || 1850;
-      const roofSqFt = (googleSolar && googleSolar.roofSqFt) || (osmFootprint && osmFootprint.roofSqFt) || Math.round(footprintSqFt * 1.14);
+      const stories = (footprint && footprint.stories) || state.property.stories || 2;
+      const perimeterFt = (footprint && footprint.perimeterFt) || 180;
+      const footprintSqFt = (footprint && footprint.footprintSqFt) || 1850;
+      const roofSqFt = (googleSolar && googleSolar.roofSqFt) || (footprint && footprint.roofSqFt) || Math.round(footprintSqFt * 1.14);
       const solarPanels = (googleSolar && googleSolar.solarPanels) || Math.max(10, Math.round(roofSqFt / 130));
       const windows = PM.estimateWindowsFromFootprint(perimeterFt, stories);
       const drivewaySqFt = PM.estimateDrivewaySqFt(footprintSqFt);
+      const remodelSqFt = Math.max(400, Math.round(footprintSqFt * 0.45));
+      const area = geo.area || (typeof PM.detectServiceArea === "function" ? PM.detectServiceArea(resolvedAddr) : undefined);
 
       let sourceLabel = "Satellite Estimate (Click map to trace)";
-      if (googleSolar && osmFootprint) sourceLabel = "Google Solar + Metro GIS Footprint";
+      if (googleSolar && footprint) sourceLabel = "Google Solar + Metro GIS Footprint";
       else if (googleSolar) sourceLabel = "Google Solar API";
-      else if (osmFootprint) sourceLabel = "OSM / Metro GIS Footprint";
+      else if (footprint) sourceLabel = footprint.source || "Metro GIS Footprint";
 
       applyPropertyData(
         {
-          address: query,
+          address: resolvedAddr,
+          area,
           lat: geo.lat,
           lng: geo.lng,
           stories,
@@ -608,12 +625,13 @@
           windows,
           drivewaySqFt,
           solarPanels,
-          polygon: osmFootprint ? osmFootprint.polygon : null,
+          remodelSqFt,
+          polygon: footprint ? footprint.polygon : null,
           source: sourceLabel
         },
-        osmFootprint || googleSolar
-          ? `Measured ${query}: ${perimeterFt} ft roofline · ${roofSqFt.toLocaleString()} sq ft roof · ~${windows} windows`
-          : `Located ${query}. No public footprint polygon found — adjust metrics or trace roofline on the map.`
+        footprint || googleSolar
+          ? `Measured ${resolvedAddr}: ${perimeterFt} ft roofline · ${roofSqFt.toLocaleString()} sq ft roof · ~${windows} windows`
+          : `Located ${resolvedAddr} (${geo.provider || "Rooftop Pin"}). Adjust metrics or trace roofline on the map.`
       );
       showToast("Property scanned & quote updated!");
       triggerHaptic("success");
@@ -2035,16 +2053,44 @@
     const countyPortal = REC.detectCountyPortal(taxlot && taxlot.county, prop.address);
     const insights = REC.analyzeExteriorInsights(taxlot, permits);
 
+    // If no polygon footprint was returned, refine property size from official County Assessor bldgSqFt
+    if (!prop.polygon && taxlot && taxlot.bldgSqFt > 350 && state.property.address === prop.address) {
+      const estStories = taxlot.bldgSqFt > 1950 ? 2 : 1;
+      const footprintSqFt = Math.round(estStories > 1 ? taxlot.bldgSqFt * 0.62 : taxlot.bldgSqFt);
+      const perimeterFt = Math.max(90, Math.round(Math.sqrt(footprintSqFt) * 4.25));
+      const roofSqFt = Math.round(footprintSqFt * 1.14);
+      const windows = PM.estimateWindowsFromFootprint(perimeterFt, estStories);
+      const drivewaySqFt = PM.estimateDrivewaySqFt(footprintSqFt);
+      state.property = {
+        ...state.property,
+        stories: estStories,
+        footprintSqFt,
+        perimeterFt,
+        roofSqFt,
+        windows,
+        drivewaySqFt,
+        remodelSqFt: Math.max(400, Math.round(footprintSqFt * 0.45)),
+        source: "County Assessor Bldg SqFt + Satellite"
+      };
+      $("scan-source-badge").textContent = state.property.source;
+      $("scan-status-text").textContent = `Measured ${state.property.address}: ${perimeterFt} ft roofline · ${roofSqFt.toLocaleString()} sq ft roof · ~${windows} windows`;
+      renderPropertyMetrics();
+      renderStoryTiers();
+      renderServices();
+      renderHolidayDesigner();
+      renderCheckout();
+    }
+
     const dossier = REC.upsertDossier({
       address: prop.address,
       lat: prop.lat,
       lng: prop.lng,
       measurements: {
-        stories: prop.stories,
-        perimeterFt: prop.perimeterFt,
-        roofSqFt: prop.roofSqFt,
-        windows: prop.windows,
-        drivewaySqFt: prop.drivewaySqFt
+        stories: state.property.stories,
+        perimeterFt: state.property.perimeterFt,
+        roofSqFt: state.property.roofSqFt,
+        windows: state.property.windows,
+        drivewaySqFt: state.property.drivewaySqFt
       },
       countyName: countyPortal.name,
       taxlot: taxlot || (existing && existing.taxlot) || null,
@@ -2297,10 +2343,107 @@
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
     });
 
-    // Address scan form
+    // Address scan form + real-time autocomplete dropdown
+    const scanInput = $("input-scan-address");
+    const suggestBox = $("address-suggestions");
+    let suggestTimer = null;
+    let suggestSeq = 0;
+    let currentSuggestions = [];
+    let activeSuggestIdx = -1;
+
+    const renderSuggestionList = () => {
+      if (!suggestBox || !scanInput) return;
+      if (!currentSuggestions.length) {
+        hideAddressSuggestions();
+        return;
+      }
+      suggestBox.innerHTML = currentSuggestions.map((item, idx) => `
+        <button
+          class="address-suggestion-item ${idx === activeSuggestIdx ? "is-active" : ""}"
+          type="button"
+          role="option"
+          aria-selected="${idx === activeSuggestIdx}"
+          data-suggest-idx="${idx}"
+        >
+          <span>${escapeHtml(item.text)}</span>
+          <span class="address-suggestion-pin" aria-hidden="true">&#128205;</span>
+        </button>
+      `).join("");
+      suggestBox.hidden = false;
+      scanInput.setAttribute("aria-expanded", "true");
+
+      suggestBox.querySelectorAll("[data-suggest-idx]").forEach((btn) => {
+        btn.addEventListener("mousedown", (e) => {
+          e.preventDefault();
+          const picked = currentSuggestions[Number(btn.dataset.suggestIdx)];
+          if (!picked) return;
+          scanInput.value = picked.text;
+          currentSuggestions = [];
+          activeSuggestIdx = -1;
+          scanEnteredAddress(picked.rawText || picked.text, picked.magicKey);
+        });
+      });
+    };
+
+    scanInput.addEventListener("input", () => {
+      const val = scanInput.value.trim();
+      window.clearTimeout(suggestTimer);
+      activeSuggestIdx = -1;
+      if (val.length < 3 || typeof PM.suggestAddresses !== "function") {
+        currentSuggestions = [];
+        hideAddressSuggestions();
+        return;
+      }
+      const seq = ++suggestSeq;
+      suggestTimer = window.setTimeout(async () => {
+        const list = await PM.suggestAddresses(val);
+        if (seq !== suggestSeq) return;
+        currentSuggestions = list;
+        renderSuggestionList();
+      }, 220);
+    });
+
+    scanInput.addEventListener("keydown", (e) => {
+      if (!currentSuggestions.length || suggestBox.hidden) return;
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        activeSuggestIdx = (activeSuggestIdx + 1) % currentSuggestions.length;
+        renderSuggestionList();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        activeSuggestIdx = (activeSuggestIdx - 1 + currentSuggestions.length) % currentSuggestions.length;
+        renderSuggestionList();
+      } else if (e.key === "Escape") {
+        currentSuggestions = [];
+        activeSuggestIdx = -1;
+        hideAddressSuggestions();
+      } else if (e.key === "Enter" && activeSuggestIdx >= 0) {
+        e.preventDefault();
+        const picked = currentSuggestions[activeSuggestIdx];
+        scanInput.value = picked.text;
+        currentSuggestions = [];
+        activeSuggestIdx = -1;
+        scanEnteredAddress(picked.rawText || picked.text, picked.magicKey);
+      }
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".address-autocomplete-wrap")) {
+        hideAddressSuggestions();
+      }
+    });
+
     $("address-scan-form").addEventListener("submit", (e) => {
       e.preventDefault();
-      scanEnteredAddress($("input-scan-address").value);
+      if (activeSuggestIdx >= 0 && currentSuggestions[activeSuggestIdx]) {
+        const picked = currentSuggestions[activeSuggestIdx];
+        scanInput.value = picked.text;
+        currentSuggestions = [];
+        activeSuggestIdx = -1;
+        scanEnteredAddress(picked.rawText || picked.text, picked.magicKey);
+        return;
+      }
+      scanEnteredAddress(scanInput.value);
     });
 
     // Satellite trace toolbar

@@ -39,16 +39,16 @@ window.CLEAN_PORTLAND_CONFIG = {
     // Optional: paste a Google Maps API key (Solar API + Street View + Routes Live Traffic enabled)
     // Leave empty to use free OpenStreetMap footprints + Esri Satellite + OSRM Road Routing
     GOOGLE_MAPS_API_KEY: "",
-    // Default map center (Clean Portland HQ, Portland OR)
-    DEFAULT_LAT: 45.55582,
-    DEFAULT_LNG: -122.61435,
+    // Default map center (Clean Portland HQ, 4720 NE Going St, Portland OR)
+    DEFAULT_LAT: 45.556707,
+    DEFAULT_LNG: -122.614518,
     DEFAULT_ZOOM: 19
   },
 
   DISPATCH: {
     HQ_ADDRESS: "4720 NE Going St, Portland, OR 97218",
-    HQ_LAT: 45.55582,
-    HQ_LNG: -122.61435,
+    HQ_LAT: 45.556707,
+    HQ_LNG: -122.614518,
     // Core Portland zone within 8 miles of HQ has $0 customer trip surcharge
     FREE_LOCAL_RADIUS_MILES: 8,
     // Transparent customer travel fee per round-trip mile outside core 8-mile zone

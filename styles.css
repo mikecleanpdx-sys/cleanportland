@@ -1248,10 +1248,65 @@ a:hover {
   display: flex;
   gap: 10px;
   margin-bottom: 12px;
+  position: relative;
 }
 
-.address-search-bar .field-input {
+.address-autocomplete-wrap {
+  position: relative;
   flex: 1;
+  min-width: 0;
+}
+
+.address-autocomplete-wrap .field-input {
+  width: 100%;
+}
+
+.address-suggestions {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 1200;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: 0 14px 32px rgba(15, 29, 23, 0.16);
+  overflow: hidden;
+  max-height: 290px;
+  overflow-y: auto;
+}
+
+.address-suggestion-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  padding: 11px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--border-light);
+  background: transparent;
+  color: var(--ink-primary);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.address-suggestion-item:last-child {
+  border-bottom: 0;
+}
+
+.address-suggestion-item:hover,
+.address-suggestion-item.is-active {
+  background: var(--bg-evergreen-soft);
+  color: var(--ink-evergreen);
+}
+
+.address-suggestion-pin {
+  color: var(--ink-ton);
+  font-size: 0.9rem;
+  flex-shrink: 0;
 }
 
 .preset-row {

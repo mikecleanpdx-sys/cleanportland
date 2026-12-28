@@ -104,15 +104,23 @@
               <span class="section-hint">Satellite footprint + click-to-measure</span>
             </div>
 
-            <form id="address-scan-form" class="address-search-bar">
+            <form id="address-scan-form" class="address-search-bar" autocomplete="off">
               <label class="sr-only" for="input-scan-address">Property Address</label>
-              <input
-                id="input-scan-address"
-                class="field-input"
-                type="text"
-                placeholder="Enter any Portland address (e.g. 4720 NE Going St, Portland, OR)"
-                value="4720 NE Going St, Portland, OR 97218"
-              />
+              <div class="address-autocomplete-wrap">
+                <input
+                  id="input-scan-address"
+                  class="field-input"
+                  type="text"
+                  placeholder="Start typing any Portland / OR / WA address..."
+                  value="4720 NE Going St, Portland, OR 97218"
+                  autocomplete="off"
+                  role="combobox"
+                  aria-autocomplete="list"
+                  aria-expanded="false"
+                  aria-controls="address-suggestions"
+                />
+                <div id="address-suggestions" class="address-suggestions" role="listbox" hidden></div>
+              </div>
               <button id="btn-scan-address" class="btn-primary" type="submit" style="width: auto; padding: 11px 18px; white-space: nowrap;">
                 Scan Property
               </button>
