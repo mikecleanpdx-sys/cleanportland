@@ -49,12 +49,18 @@
 
   function formatArcGisDate(val) {
     if (!val) return "";
-    if (typeof val === "number") {
+    const str = String(val).trim();
+    if (/^\d{8}$/.test(str)) {
+      return `${str.slice(0, 4)}-${str.slice(4, 6)}-${str.slice(6, 8)}`;
+    }
+    if (/^\d{6}$/.test(str)) {
+      return `${str.slice(0, 4)}-${str.slice(4, 6)}`;
+    }
+    if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0, 10);
+    if (typeof val === "number" && val > 1e10) {
       const d = new Date(val);
       if (!Number.isNaN(d.getTime())) return d.toISOString().split("T")[0];
     }
-    const str = String(val).trim();
-    if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0, 10);
     const parsed = new Date(str);
     return Number.isNaN(parsed.getTime()) ? str : parsed.toISOString().split("T")[0];
   }

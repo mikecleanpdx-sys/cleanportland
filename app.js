@@ -2351,6 +2351,14 @@
     let currentSuggestions = [];
     let activeSuggestIdx = -1;
 
+    const cancelSuggestions = () => {
+      window.clearTimeout(suggestTimer);
+      suggestSeq += 1;
+      currentSuggestions = [];
+      activeSuggestIdx = -1;
+      hideAddressSuggestions();
+    };
+
     const renderSuggestionList = () => {
       if (!suggestBox || !scanInput) return;
       if (!currentSuggestions.length) {
@@ -2378,8 +2386,7 @@
           const picked = currentSuggestions[Number(btn.dataset.suggestIdx)];
           if (!picked) return;
           scanInput.value = picked.text;
-          currentSuggestions = [];
-          activeSuggestIdx = -1;
+          cancelSuggestions();
           scanEnteredAddress(picked.rawText || picked.text, picked.magicKey);
         });
       });
@@ -2390,8 +2397,7 @@
       window.clearTimeout(suggestTimer);
       activeSuggestIdx = -1;
       if (val.length < 3 || typeof PM.suggestAddresses !== "function") {
-        currentSuggestions = [];
-        hideAddressSuggestions();
+        cancelSuggestions();
         return;
       }
       const seq = ++suggestSeq;
@@ -2414,22 +2420,19 @@
         activeSuggestIdx = (activeSuggestIdx - 1 + currentSuggestions.length) % currentSuggestions.length;
         renderSuggestionList();
       } else if (e.key === "Escape") {
-        currentSuggestions = [];
-        activeSuggestIdx = -1;
-        hideAddressSuggestions();
+        cancelSuggestions();
       } else if (e.key === "Enter" && activeSuggestIdx >= 0) {
         e.preventDefault();
         const picked = currentSuggestions[activeSuggestIdx];
         scanInput.value = picked.text;
-        currentSuggestions = [];
-        activeSuggestIdx = -1;
+        cancelSuggestions();
         scanEnteredAddress(picked.rawText || picked.text, picked.magicKey);
       }
     });
 
     document.addEventListener("click", (e) => {
       if (!e.target.closest(".address-autocomplete-wrap")) {
-        hideAddressSuggestions();
+        cancelSuggestions();
       }
     });
 
@@ -2438,11 +2441,11 @@
       if (activeSuggestIdx >= 0 && currentSuggestions[activeSuggestIdx]) {
         const picked = currentSuggestions[activeSuggestIdx];
         scanInput.value = picked.text;
-        currentSuggestions = [];
-        activeSuggestIdx = -1;
+        cancelSuggestions();
         scanEnteredAddress(picked.rawText || picked.text, picked.magicKey);
         return;
       }
+      cancelSuggestions();
       scanEnteredAddress(scanInput.value);
     });
 
