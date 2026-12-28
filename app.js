@@ -2481,10 +2481,11 @@
       showToast(`Applied measured items to Holiday Quote (${treeUnits} tree wrap(s), ${bushNets} bush net(s)${ridgeFeet ? `, +${ridgeFeet} ft gables` : ""})!`);
     });
 
-    // Photo Design Studio events
-    $("input-property-photo").addEventListener("change", (e) => {
-      const files = Array.from(e.target.files || []);
+    // Photo Design Studio events (dedicated rear-camera capture + multi-photo library upload)
+    function handlePropertyPhotoFiles(fileList, autoSwitchToPlan = false) {
+      const files = Array.from(fileList || []);
       if (!files.length) return;
+      if (autoSwitchToPlan) switchTab("plan");
       files.forEach((file, i) => {
         const reader = new FileReader();
         reader.onload = () => {
@@ -2506,7 +2507,15 @@
         };
         reader.readAsDataURL(file);
       });
-      e.target.value = "";
+    }
+
+    ["input-property-photo", "input-camera-photo", "input-quick-camera-photo"].forEach((id) => {
+      const inputEl = $(id);
+      if (!inputEl) return;
+      inputEl.addEventListener("change", (e) => {
+        handlePropertyPhotoFiles(e.target.files, id === "input-quick-camera-photo");
+        e.target.value = "";
+      });
     });
 
     $("btn-load-sample-photo").addEventListener("click", () => {

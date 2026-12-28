@@ -525,9 +525,15 @@
             Connect Tonkeeper &amp; Book
           </button>
 
-          <button id="btn-open-full-plan" class="btn-secondary" type="button" style="width: 100%; margin-top: 8px;">
-            Snap Photo, View Full Materials &amp; Weather Timeline &rarr;
-          </button>
+          <div class="quick-photo-actions">
+            <label class="photo-file-label" for="input-quick-camera-photo" style="width: 100%; justify-content: center;">
+              &#128247; Take Property Photo
+              <input id="input-quick-camera-photo" class="sr-only-file-input" type="file" accept="image/*" capture="environment" />
+            </label>
+            <button id="btn-open-full-plan" class="btn-secondary" type="button" style="width: 100%;">
+              View Photo Studio, Materials &amp; Weather &rarr;
+            </button>
+          </div>
 
           <p class="checkout-footnote">
             On-site crew confirms exact final roofline &amp; window counts before starting. Call <a href="tel:+15033601454">(503) 360-1454</a> or visit <a href="https://www.cleanportland.com" target="_blank" rel="noopener noreferrer">CleanPortland.com</a>.
@@ -551,9 +557,13 @@
             </div>
 
             <div class="photo-upload-row">
-              <label class="photo-file-label" for="input-property-photo">
-                &#128247; Upload Street View / Snap Photo
-                <input id="input-property-photo" type="file" accept="image/*" capture="environment" multiple hidden />
+              <label class="photo-file-label" for="input-camera-photo">
+                &#128247; Take Photo
+                <input id="input-camera-photo" class="sr-only-file-input" type="file" accept="image/*" capture="environment" />
+              </label>
+              <label class="photo-file-label is-secondary" for="input-property-photo">
+                &#128444;&#65039; Upload Photos
+                <input id="input-property-photo" class="sr-only-file-input" type="file" accept="image/*" multiple />
               </label>
               <button id="btn-load-sample-photo" class="btn-secondary" type="button">Load Sample Home</button>
               <button id="btn-load-live-sv" class="btn-secondary" type="button" hidden>Load Live Street View</button>
